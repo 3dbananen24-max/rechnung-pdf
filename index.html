@@ -243,16 +243,20 @@ dialog::backdrop{background:rgba(5,8,20,.6)}
 </main>
 
 <dialog id="dPlace">
-<div class="dh"><h3 style="margin:0">Seite beschriften</h3><button class="btn p s" id="plDone">Fertig</button></div>
+<div class="dh"><h3 style="margin:0">Seite beschriften</h3><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn s" id="plZoomOut" aria-label="Kleiner">−</button><button class="btn s" id="plZoomIn" aria-label="Größer">+</button><button class="btn s" id="plUndo">Rückgängig</button><button class="btn p s" id="plDone">Fertig</button></div></div>
 <div class="row">
-<div style="flex:0 1 190px"><label for="plMode">Was einsetzen?</label><select id="plMode"><option value="text">Text</option><option value="sig">Unterschrift</option><option value="date">Heutiges Datum</option></select></div>
+<div style="flex:1 1 200px"><label for="plMode">Was einsetzen?</label><select id="plMode"><option value="text">Text</option><option value="fill">Platzhalter [ ] ausfüllen</option><option value="kunde">Kundenadresse</option><option value="date">Heutiges Datum</option><option value="sig">Unterschrift</option><option value="img">Bild / Logo</option><option value="white">Weiß abdecken</option><option value="check">Haken ✓</option><option value="cross">Kreuz ✗</option><option value="stamp">Stempel</option></select></div>
 <div id="plTextWrap" style="flex:2 1 220px"><label for="plText">Text</label><textarea id="plText" rows="1" placeholder="z. B. Max Mustermann"></textarea></div>
-<div style="flex:0 1 110px"><label for="plSize">Größe</label><select id="plSize"><option>9</option><option selected>11</option><option>14</option><option>18</option><option>24</option></select></div>
-<div style="flex:0 1 130px"><label for="plColor">Farbe</label><select id="plColor"><option value="#000000">Schwarz</option><option value="#1240e0">Blau</option><option value="#c62828">Rot</option></select></div>
-<div id="plWWrap" class="hide" style="flex:0 1 130px"><label for="plW">Breite</label><select id="plW"><option value="35">klein</option><option value="50" selected>mittel</option><option value="70">groß</option></select></div>
+<div id="plKWrap" class="hide" style="flex:2 1 200px"><label for="plKunde">Kunde</label><select id="plKunde"></select></div>
+<div id="plStWrap" class="hide" style="flex:1 1 160px"><label for="plStamp">Stempel</label><select id="plStamp"><option>BEZAHLT</option><option>ERLEDIGT</option><option>KOPIE</option><option>ENTWURF</option><option>ORIGINAL</option><option>STORNIERT</option></select></div>
+<div id="plImgW" class="hide" style="flex:2 1 200px"><label>Bild</label><label class="btn s" style="display:inline-flex;align-items:center;color:var(--ink);margin:0">Bild wählen<input type="file" id="plImgIn" accept="image/*,application/pdf,.pdf" class="vh"></label> <span class="hint" id="plImgName"></span></div>
+<div id="plSizeW" style="flex:0 1 100px"><label for="plSize">Größe</label><select id="plSize"><option>8</option><option>9</option><option>10</option><option selected>11</option><option>12</option><option>14</option><option>18</option><option>24</option><option>32</option></select></div>
+<div id="plColorW" style="flex:0 1 130px"><label for="plColor">Farbe</label><select id="plColor"><option value="#000000">Schwarz</option><option value="#1240e0">Blau</option><option value="#c62828">Rot</option><option value="#1b7f3b">Grün</option></select></div>
+<div id="plWWrap" class="hide" style="flex:0 1 130px"><label for="plW">Breite</label><select id="plW"><option value="25">sehr klein</option><option value="35">klein</option><option value="50" selected>mittel</option><option value="70">groß</option><option value="100">sehr groß</option></select></div>
 </div>
-<p class="hint" id="plHint">Tippe auf die Seite – dort beginnt der Text (obere linke Ecke).</p>
-<div class="plc"><canvas id="plCanvas"></canvas></div>
+<div id="plFill" class="hide"><div class="row"><div><label for="plFillK">Kundendaten übernehmen</label><select id="plFillK"></select></div></div><div id="plFillList" class="kgrid"></div><div class="row"><button class="btn p" id="plFillGo">Einsetzen</button></div></div>
+<p class="hint" id="plHint"></p>
+<div class="plc"><div style="position:relative;display:inline-block"><canvas id="plCanvas"></canvas><div id="plSel" class="hide" style="position:absolute;border:2px dashed #1240e0;background:rgba(255,255,255,.6);pointer-events:none"></div></div></div>
 <div id="plList" style="margin-top:10px"></div>
 </dialog>
 
@@ -3170,10 +3174,9 @@ $('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(
 $('#pdfClear').addEventListener('click',e=>sure(e.currentTarget,()=>{P.srcs=[];P.pages=[];$('#pdfName').value='Dokument.pdf';renderGrid()}));
 const hex=h=>{const n=parseInt(h.slice(1),16);return PDFLib.rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)};
 $('#pdfSave').addEventListener('click',async e=>{const btn=e.currentTarget;if(!P.pages.length)return;btn.disabled=true;btn.textContent='Wird erstellt …';
- try{const {PDFDocument,StandardFonts,degrees}=PDFLib;const out=await PDFDocument.create();const libs={},imgs={};let font=null;
+ try{const {PDFDocument,StandardFonts,degrees}=PDFLib;const out=await PDFDocument.create();const libs={},octx={};
   for(const pg of P.pages){if(!libs[pg.s])libs[pg.s]=await PDFDocument.load(P.srcs[pg.s].bytes,{ignoreEncryption:true});const [p]=await out.copyPages(libs[pg.s],[pg.i]);p.setRotation(degrees((pg.base+pg.rot)%360));out.addPage(p);
-   for(const o of pg.ov){const a=o.r*Math.PI/180;if(o.t==='text'){font=font||await out.embedFont(StandardFonts.Helvetica);o.text.split('\n').forEach((l,k)=>{const d=k*o.size*1.2;p.drawText(T(l),{x:o.x+Math.sin(a)*d,y:o.y-Math.cos(a)*d,size:o.size,font,color:hex(o.c),rotate:degrees(o.r)})})}
-    else{const im=imgs[o.img]||(imgs[o.img]=await out.embedPng(o.img));p.drawImage(im,{x:o.x,y:o.y,width:o.w,height:o.w*o.ar,rotate:degrees(o.r)})}}}
+   for(const o of pg.ov)await drawOvPdf(out,p,o,octx)}
   let name=$('#pdfName').value.trim()||'Dokument.pdf';if(!/\.pdf$/i.test(name))name+='.pdf';await saveFile(name,await out.save())}
  catch(err){console.error(err);toast('Speichern fehlgeschlagen – ist das PDF passwortgeschützt?')}
  btn.disabled=false;btn.textContent='PDF speichern'});
@@ -3181,26 +3184,87 @@ $('#pdfSave').addEventListener('click',async e=>{const btn=e.currentTarget;if(!P
 /* Beschriften */
 let PL=null;const imgCache={};
 async function getImg(src){return imgCache[src]||(imgCache[src]=await loadImg(src))}
-function plUI(){const m=$('#plMode').value;$('#plTextWrap').classList.toggle('hide',m!=='text');$('#plWWrap').classList.toggle('hide',m!=='sig');$('#plSize').parentElement.classList.toggle('hide',m==='sig');$('#plColor').parentElement.classList.toggle('hide',m==='sig');
- $('#plHint').textContent=m==='sig'?(S.sig?'Tippe auf die Seite – dort kommt die Unterschrift hin (obere linke Ecke).':'Noch keine Unterschrift – du wirst gleich gebeten, eine zu zeichnen.'):'Tippe auf die Seite – dort beginnt der Text (obere linke Ecke).'}
+const PM={text:['t','s','c'],date:['s','c'],kunde:['k','s','c'],fill:['f'],sig:['w'],img:['i','w'],white:[],check:['s','c'],cross:['s','c'],stamp:['st','s','c']};
+const PW={t:'#plTextWrap',s:'#plSizeW',c:'#plColorW',w:'#plWWrap',k:'#plKWrap',st:'#plStWrap',i:'#plImgW',f:'#plFill'};
+const PH={text:'Tippe auf die Seite – dort beginnt der Text (obere linke Ecke).',date:'Tippe auf die Seite – dort kommt das Datum hin.',kunde:'Kunde oben wählen, dann auf die Seite tippen – dort beginnt die Adresse.',
+ fill:'Gefundene Platzhalter in [eckigen Klammern] ausfüllen und „Einsetzen“ tippen. Der Platzhalter wird weiß überdeckt und durch deinen Text ersetzt.',
+ sig:'Tippe auf die Seite – dort kommt die Unterschrift hin (obere linke Ecke).',img:'Bild oben wählen, dann auf die Seite tippen (obere linke Ecke).',
+ white:'Mit dem Finger ein Rechteck aufziehen – die Stelle wird weiß überdeckt. Kurzes Tippen setzt ein kleines Feld.',check:'Tippe dorthin, wo der Haken hin soll.',cross:'Tippe dorthin, wo das Kreuz hin soll.',stamp:'Stempel oben wählen, dann auf die Seite tippen.'};
+const MARK={check:[[[.1,.55],[.4,.85],[.95,.1]]],cross:[[[.12,.12],[.88,.88]],[[.88,.12],[.12,.88]]]};
+function plUI(){const m=$('#plMode').value,on=PM[m]||[];for(const k in PW)$(PW[k]).classList.toggle('hide',!on.includes(k));
+ $('#plHint').textContent=m==='sig'&&!S.sig?'Noch keine Unterschrift – du wirst gleich gebeten, eine zu zeichnen.':PH[m];
+ const big=m==='stamp';if(big){if(+$('#plSize').value<16)$('#plSize').value='18';$('#plColor').value='#c62828'}
+ $('#plCanvas').style.touchAction=m==='white'?'none':'manipulation';
+ if(m==='kunde'||m==='fill'){const o='<option value="">– Kunde wählen –</option>'+[...S.kunden].sort((a,b)=>a.name.localeCompare(b.name,'de')).map(k=>`<option value="${esc(k.id)}">${esc(k.name)}</option>`).join('');$('#plKunde').innerHTML=o;$('#plFillK').innerHTML=o}
+ if(m==='fill')renderFill();drawPlace()}
 $('#plMode').addEventListener('change',()=>{plUI();if($('#plMode').value==='sig'&&!S.sig)openSign()});
-async function openPlace(pg){const page=await P.srcs[pg.s].js.getPage(pg.i+1);PL={pg,page};plUI();$('#dPlace').showModal();drawPlace();renderPl()}
+async function openPlace(pg){const page=await P.srcs[pg.s].js.getPage(pg.i+1);PL={pg,page,zoom:1,ph:null};$('#dPlace').showModal();plUI();renderPl()}
+$('#plZoomIn').addEventListener('click',()=>{if(!PL)return;PL.zoom=Math.min(3,PL.zoom+.5);drawPlace()});
+$('#plZoomOut').addEventListener('click',()=>{if(!PL)return;PL.zoom=Math.max(1,PL.zoom-.5);drawPlace()});
+$('#plUndo').addEventListener('click',()=>{if(!PL||!PL.pg.ov.length)return;const g=PL.pg.ov.at(-1).g;PL.pg.ov=PL.pg.ov.filter(o=>g===undefined?o!==PL.pg.ov.at(-1):o.g!==g);drawPlace();renderPl();if($('#plMode').value==='fill')renderFill()});
+const rotP=(dx,dy,r)=>{const a=r*Math.PI/180;return[dx*Math.cos(a)-dy*Math.sin(a),dx*Math.sin(a)+dy*Math.cos(a)]};
+function stampSize(o,widthOf){const pad=o.size*.35;return{pad,w:widthOf(o.text)+2*pad,h:o.size*1.2+2*pad}}
 async function drawPlace(){if(!PL)return;if(PL.busy){PL.again=true;return}PL.busy=true;
- try{const {pg,page}=PL;const rotation=(pg.base+pg.rot)%360;const c=$('#plCanvas');const v1=page.getViewport({scale:1,rotation});const w=Math.min(($('.plc').clientWidth||600)-12,900);const scale=w/v1.width;const vp=page.getViewport({scale,rotation});PL.vp=vp;PL.scale=scale;PL.rotation=rotation;
+ try{const {pg,page}=PL;const rotation=(pg.base+pg.rot)%360;const c=$('#plCanvas');const v1=page.getViewport({scale:1,rotation});const w=Math.min(($('.plc').clientWidth||600)-12,900)*PL.zoom;const scale=w/v1.width;const vp=page.getViewport({scale,rotation});PL.vp=vp;PL.scale=scale;PL.rotation=rotation;
   const dpr=window.devicePixelRatio||1;c.width=Math.round(vp.width*dpr);c.height=Math.round(vp.height*dpr);c.style.width=vp.width+'px';c.style.height=vp.height+'px';const ctx=c.getContext('2d');
   await page.render({canvasContext:ctx,viewport:vp,transform:[dpr,0,0,dpr,0,0]}).promise;ctx.setTransform(dpr,0,0,dpr,0,0);
-  for(const o of pg.ov){const [vx,vy]=vp.convertToViewportPoint(o.x,o.y);ctx.save();ctx.translate(vx,vy);ctx.rotate((rotation-o.r)*Math.PI/180);
+  for(const o of pg.ov){if(o.t==='rect'){const[a,b]=vp.convertToViewportPoint(o.x,o.y),[c2,d]=vp.convertToViewportPoint(o.x+o.w,o.y+o.h);ctx.fillStyle='#fff';ctx.fillRect(Math.min(a,c2),Math.min(b,d),Math.abs(c2-a),Math.abs(d-b));continue}
+   const [vx,vy]=vp.convertToViewportPoint(o.x,o.y);ctx.save();ctx.translate(vx,vy);ctx.rotate((rotation-o.r)*Math.PI/180);
    if(o.t==='text'){ctx.fillStyle=o.c;ctx.font=`${o.size*scale}px Helvetica, Arial, sans-serif`;o.text.split('\n').forEach((l,k)=>ctx.fillText(l,0,k*o.size*1.2*scale))}
-   else{const im=await getImg(o.img);ctx.drawImage(im,0,-o.w*o.ar*scale,o.w*scale,o.w*o.ar*scale)}ctx.restore()}}
+   else if(o.t==='mark'){ctx.strokeStyle=o.c;ctx.lineWidth=Math.max(1.5,o.size*.12*scale);ctx.lineCap='round';ctx.lineJoin='round';for(const pl of MARK[o.k]){ctx.beginPath();pl.forEach(([lx,ly],i)=>ctx[i?'lineTo':'moveTo'](lx*o.size*scale,ly*o.size*scale));ctx.stroke()}}
+   else if(o.t==='stamp'){ctx.font=`bold ${o.size*scale}px Helvetica, Arial, sans-serif`;const z=stampSize(o,t=>ctx.measureText(t).width/scale);ctx.strokeStyle=o.c;ctx.fillStyle=o.c;ctx.lineWidth=Math.max(1.5,o.size*.1*scale);ctx.strokeRect(0,0,z.w*scale,z.h*scale);ctx.fillText(o.text,z.pad*scale,(z.pad+o.size*.95)*scale)}
+   else{const im=await getImg(o.img);ctx.drawImage(im,0,-o.w*o.ar*scale,o.w*scale,o.w*o.ar*scale)}ctx.restore()}
+  if($('#plMode').value==='fill'&&PL.ph)for(const h of PL.ph){if(pg.ov.some(o=>o.ph===h.id))continue;const[a,b]=vp.convertToViewportPoint(h.x,h.y-h.size*.3),[c2,d]=vp.convertToViewportPoint(h.x+h.w,h.y+h.size*.95);ctx.fillStyle='rgba(255,210,0,.35)';ctx.fillRect(Math.min(a,c2),Math.min(b,d),Math.abs(c2-a),Math.abs(d-b))}}
  catch(e){console.error(e)}finally{PL.busy=false;if(PL.again){PL.again=false;drawPlace()}}}
-$('#plCanvas').addEventListener('click',e=>{if(!PL||!PL.vp)return;const r=e.currentTarget.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const m=$('#plMode').value,sc=PL.scale;
- if(m==='sig'){if(!S.sig){openSign();return}const w=+$('#plW').value*MM;const [px,py]=PL.vp.convertToPdfPoint(x,y+w*S.sigAR*sc);PL.pg.ov.push({t:'sig',x:px,y:py,r:PL.rotation,w,ar:S.sigAR,img:S.sig})}
- else{const text=m==='date'?deDate(today()):$('#plText').value.replace(/\s+$/,'');if(!text.trim()){toast('Erst oben Text eintippen');$('#plText').focus();return}const size=+$('#plSize').value;const [px,py]=PL.vp.convertToPdfPoint(x,y+size*.8*sc);PL.pg.ov.push({t:'text',x:px,y:py,r:PL.rotation,text,size,c:$('#plColor').value})}
- drawPlace();renderPl()});
-function renderPl(){const ov=PL.pg.ov;$('#plList').innerHTML=ov.map((o,i)=>`<div class="row" style="margin:0 0 6px;align-items:center"><span style="flex:1 1 auto">${o.t==='sig'?'Unterschrift':'Text: „'+esc(o.text.slice(0,40))+'“'}</span><button class="btn s d" data-pr="${i}">Entfernen</button></div>`).join('')}
-$('#plList').addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!b)return;PL.pg.ov.splice(+b.dataset.pr,1);drawPlace();renderPl()});
+const toPdf=(x,y)=>PL.vp.convertToPdfPoint(x,y);
+function addOv(o){o.g=o.g||Date.now()+Math.random();PL.pg.ov.push(o);drawPlace();renderPl()}
+const cv=$('#plCanvas');let drag=null;
+const cpos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{if(!PL||$('#plMode').value!=='white')return;e.preventDefault();cv.setPointerCapture(e.pointerId);drag={a:cpos(e)};const s=$('#plSel');s.classList.remove('hide');Object.assign(s.style,{left:drag.a[0]+'px',top:drag.a[1]+'px',width:'0px',height:'0px'})});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const b=cpos(e),s=$('#plSel');Object.assign(s.style,{left:Math.min(drag.a[0],b[0])+'px',top:Math.min(drag.a[1],b[1])+'px',width:Math.abs(b[0]-drag.a[0])+'px',height:Math.abs(b[1]-drag.a[1])+'px'})});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const a=drag.a;let b=cpos(e);drag=null;$('#plSel').classList.add('hide');
+ if(Math.abs(b[0]-a[0])<8&&Math.abs(b[1]-a[1])<8)b=[a[0]+40*MM*PL.scale,a[1]+7*MM*PL.scale];
+ const p1=toPdf(Math.min(a[0],b[0]),Math.min(a[1],b[1])),p2=toPdf(Math.max(a[0],b[0]),Math.max(a[1],b[1]));
+ addOv({t:'rect',x:Math.min(p1[0],p2[0]),y:Math.min(p1[1],p2[1]),w:Math.abs(p2[0]-p1[0]),h:Math.abs(p2[1]-p1[1]),r:0})});
+cv.addEventListener('pointercancel',()=>{drag=null;$('#plSel').classList.add('hide')});
+cv.addEventListener('click',e=>{if(!PL||!PL.vp)return;const m=$('#plMode').value;if(m==='white'||m==='fill')return;const[x,y]=cpos(e),sc=PL.scale,r=PL.rotation,size=+$('#plSize').value,c=$('#plColor').value;
+ if(m==='sig'||m==='img'){const src=m==='sig'?S.sig:PL.img&&PL.img.data,ar=m==='sig'?S.sigAR:PL.img&&PL.img.ar;if(!src){if(m==='sig')openSign();else toast('Erst oben ein Bild wählen');return}
+  const w=+$('#plW').value*MM;const [px,py]=toPdf(x,y+w*ar*sc);addOv({t:'img',x:px,y:py,r,w,ar,img:src});return}
+ if(m==='check'||m==='cross'){const [px,py]=toPdf(x,y);addOv({t:'mark',k:m,x:px,y:py,r,size,c});return}
+ if(m==='stamp'){const [px,py]=toPdf(x,y);addOv({t:'stamp',text:$('#plStamp').value,x:px,y:py,r,size,c});return}
+ let text='';if(m==='date')text=deDate(today());else if(m==='kunde'){const k=S.kunden.find(q=>q.id===$('#plKunde').value);if(!k){toast('Erst oben einen Kunden wählen');return}text=[k.name,k.zusatz,k.str,k.ort].filter(Boolean).join('\n')}
+ else{text=$('#plText').value.replace(/\s+$/,'');if(!text.trim()){toast('Erst oben Text eintippen');$('#plText').focus();return}}
+ const [px,py]=toPdf(x,y+size*.8*sc);addOv({t:'text',x:px,y:py,r,text,size,c})});
+$('#plImgIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const c0=await fileCanvas(f,1000);const c=isPdf(f)?trim(c0):c0;PL&&(PL.img={data:c.toDataURL('image/png'),ar:c.height/c.width});$('#plImgName').textContent=f.name;toast('Bild bereit – jetzt auf die Seite tippen')}catch{toast('Bild konnte nicht gelesen werden')}});
+/* Platzhalter ausfüllen */
+async function findPh(){const tc=await PL.page.getTextContent();const mc=document.createElement('canvas').getContext('2d');const out=[];let n=0;
+ for(const it of tc.items){const s=it.str||'';if(!s.includes('['))continue;const tr=it.transform,size=Math.hypot(tr[2],tr[3])||it.height||10,ang=Math.atan2(tr[1],tr[0])*180/Math.PI;
+  mc.font=`${size}px Helvetica, Arial, sans-serif`;const full=mc.measureText(s).width||1;
+  for(const m of s.matchAll(/\[[^\]]+\]/g)){const pre=mc.measureText(s.slice(0,m.index)).width/full*it.width,w=mc.measureText(m[0]).width/full*it.width;const[dx,dy]=rotP(pre,0,ang);
+   out.push({id:'ph'+(n++),label:m[0].slice(1,-1).trim(),x:tr[4]+dx,y:tr[5]+dy,w,size,ang})}}
+ return out}
+function guessPh(label,k){const l=label.toLowerCase();if(k){if(/name|firma|kunde/.test(l))return k.name;if(/stra(ß|ss)e|hausnummer/.test(l))return k.str;if(/plz|\bort\b/.test(l))return k.ort;if(/zusatz|ansprech/.test(l))return k.zusatz||''}
+ if(/rechnungsnummer|rechnungsnr/.test(l))return nextNr('R');if(/^tt\.mm\.jjjj$|^datum$/.test(l))return deDate(today());return''}
+async function renderFill(){if(!PL)return;if(!PL.ph){$('#plFillList').innerHTML='<p class="hint">Suche Platzhalter …</p>';try{PL.ph=await findPh()}catch(e){console.error(e);PL.ph=[]}}
+ if(!PL.ph.length){$('#plFillList').innerHTML='<p class="hint">Auf dieser Seite gibt es keine Platzhalter in [eckigen Klammern]. Nimm „Weiß abdecken“ und dann „Text“.</p>';return}
+ const k=S.kunden.find(q=>q.id===$('#plFillK').value);
+ $('#plFillList').innerHTML=PL.ph.map(h=>{const done=PL.pg.ov.find(o=>o.ph===h.id&&o.t==='text');return`<div class="f"><label for="f_${h.id}">[${esc(h.label)}]${done?' ✓':''}</label><input id="f_${h.id}" data-ph="${h.id}" value="${esc(done?done.text:guessPh(h.label,k))}"></div>`}).join('');drawPlace()}
+$('#plFillK').addEventListener('change',()=>{const k=S.kunden.find(q=>q.id===$('#plFillK').value);if(!k||!PL||!PL.ph)return;for(const h of PL.ph){const v=guessPh(h.label,k);const i=$('#f_'+h.id);if(v&&i)i.value=v}});
+$('#plFillGo').addEventListener('click',()=>{if(!PL||!PL.ph)return;let n=0;for(const h of PL.ph){const i=$('#f_'+h.id);if(!i)continue;const v=i.value.trim();PL.pg.ov=PL.pg.ov.filter(o=>o.ph!==h.id);if(!v)continue;const g=Date.now()+Math.random();
+  PL.pg.ov.push({t:'rect',ph:h.id,g,x:h.x-1,y:h.y-h.size*.3,w:h.w+2,h:h.size*1.3,r:0},{t:'text',ph:h.id,g,x:h.x,y:h.y,r:h.ang,text:v,size:Math.round(h.size*10)/10,c:'#000000'});n++}
+ drawPlace();renderPl();renderFill();toast(n?n+' Platzhalter ersetzt':'Nichts eingetragen')});
+const OVN={text:o=>'Text: „'+o.text.slice(0,40)+'“',img:()=>'Bild / Unterschrift',sig:()=>'Unterschrift',rect:o=>o.ph?'':'Weiße Abdeckung',mark:o=>o.k==='check'?'Haken':'Kreuz',stamp:o=>'Stempel: '+o.text};
+function renderPl(){const ov=PL.pg.ov;$('#plList').innerHTML=ov.map((o,i)=>{const n=(OVN[o.t]||(()=>o.t))(o);return n?`<div class="row" style="margin:0 0 6px;align-items:center"><span style="flex:1 1 auto">${esc(n)}</span><button class="btn s d" data-pr="${i}">Entfernen</button></div>`:''}).join('')}
+$('#plList').addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!b)return;const o=PL.pg.ov[+b.dataset.pr];PL.pg.ov=PL.pg.ov.filter(x=>x!==o&&!(o.g!==undefined&&x.g===o.g));drawPlace();renderPl();if($('#plMode').value==='fill')renderFill()});
 $('#plDone').addEventListener('click',()=>$('#dPlace').close());
 $('#dPlace').addEventListener('close',()=>{PL=null;renderGrid()});
+async function drawOvPdf(out,p,o,ctx){const {StandardFonts,degrees,rgb}=PDFLib;const r=o.r||0,a=r*Math.PI/180;
+ if(o.t==='rect'){p.drawRectangle({x:o.x,y:o.y,width:o.w,height:o.h,color:rgb(1,1,1)});return}
+ if(o.t==='text'){ctx.font=ctx.font||await out.embedFont(StandardFonts.Helvetica);o.text.split('\n').forEach((l,k)=>{const d=k*o.size*1.2;p.drawText(T(l),{x:o.x+Math.sin(a)*d,y:o.y-Math.cos(a)*d,size:o.size,font:ctx.font,color:hex(o.c),rotate:degrees(r)})});return}
+ if(o.t==='mark'){const th=Math.max(1,o.size*.12);for(const pl of MARK[o.k])for(let i=1;i<pl.length;i++){const[a1,b1]=rotP(pl[i-1][0]*o.size,-pl[i-1][1]*o.size,r),[a2,b2]=rotP(pl[i][0]*o.size,-pl[i][1]*o.size,r);p.drawLine({start:{x:o.x+a1,y:o.y+b1},end:{x:o.x+a2,y:o.y+b2},thickness:th,color:hex(o.c),lineCap:1})}return}
+ if(o.t==='stamp'){ctx.bold=ctx.bold||await out.embedFont(StandardFonts.HelveticaBold);const z=stampSize(o,t=>ctx.bold.widthOfTextAtSize(T(t),o.size));const[bx,by]=rotP(0,-z.h,r),[tx2,ty2]=rotP(z.pad,-(z.pad+o.size*.95),r);
+  p.drawRectangle({x:o.x+bx,y:o.y+by,width:z.w,height:z.h,borderColor:hex(o.c),borderWidth:Math.max(1.2,o.size*.1),rotate:degrees(r)});p.drawText(T(o.text),{x:o.x+tx2,y:o.y+ty2,size:o.size,font:ctx.bold,color:hex(o.c),rotate:degrees(r)});return}
+ ctx.imgs=ctx.imgs||{};const im=ctx.imgs[o.img]||(ctx.imgs[o.img]=await out.embedPng(o.img));p.drawImage(im,{x:o.x,y:o.y,width:o.w,height:o.w*o.ar,rotate:degrees(r)})}
 
 /* Unterschrift zeichnen */
 const sg=$('#sgC');let sgx=null,draw=false,bb=null;
