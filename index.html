@@ -510,6 +510,7 @@ $('#angList').addEventListener('click',async e=>{const b=e.target.closest('butto
 
 /* ---------- Dateien speichern ---------- */
 async function saveFile(name,data,type='application/pdf'){name=name.replace(/[^\p{L}\p{N} ._-]/gu,'-');const blob=new Blob([data],{type});
+ if(window.AndroidBridge){try{const r=window.AndroidBridge.save(name,toB64(new Uint8Array(await blob.arrayBuffer())),type);if(r==='ok'){toast('Gespeichert in Downloads/Rechnung-PDF');return true}toast('Speichern fehlgeschlagen: '+r);return false}catch(e){toast('Speichern fehlgeschlagen');return false}}
  if(dl){try{await dl.save({filename:name,data:blob});toast('Gespeichert: '+name);return true}catch(e){const c=e&&e.code;
   if(c==='declined')return false;if(c==='host_unavailable'){toast('Diese App kann keine Dateien speichern. Öffne die Seite im Browser oder am PC.',6000);return false}
   if(c==='rate_limited'){toast('Bitte kurz warten und nochmal tippen.');return false}}}

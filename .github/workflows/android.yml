@@ -1,0 +1,47 @@
+name: Android-App bauen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Web-App in die Android-App kopieren
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html android/app/src/main/assets/index.html
+      - name: Signierschlüssel (optional, aus Secrets)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/app.keystore"
+            echo "KS_FILE=$RUNNER_TEMP/app.keystore" >> "$GITHUB_ENV"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein Signierschlüssel hinterlegt – APK wird mit Test-Schlüssel signiert."
+          fi
+      - name: APK bauen
+        run: gradle -p android assembleRelease --no-daemon
+      - name: APK bereitstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Rechnung-PDF.apk
+          gh release delete app --yes --cleanup-tag || true
+          gh release create app Rechnung-PDF.apk --target "${{ github.sha }}" --title "Rechnung & PDF für Android" --notes "Neueste Version (Build ${{ github.run_number }}). Auf dem Handy Rechnung-PDF.apk antippen, herunterladen und installieren."

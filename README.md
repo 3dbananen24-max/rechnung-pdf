@@ -14,6 +14,8 @@ Programm für PC und Handy: Rechnungen schreiben, Kunden speichern, PDFs bearbei
 Läuft komplett im Browser, auch ohne Internet. Die Daten bleiben auf dem jeweiligen Gerät
 (nicht auf GitHub). Übertragen zwischen PC und Handy: *Briefkopf → Alle Daten sichern* und auf dem anderen Gerät *Sicherung laden*.
 
-Als App installieren: Seite öffnen, dann im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+**Android-App (APK):** https://github.com/3dbananen24-max/rechnung-pdf/releases/download/app/Rechnung-PDF.apk – wird bei jeder Änderung automatisch neu gebaut.
+
+Als Web-App installieren: Seite öffnen, dann im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 
 Bibliotheken: pdf-lib (MIT), PDF.js (Apache 2.0) – direkt in `index.html` eingebettet.

@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+def ks = System.getenv('KS_FILE')
+android {
+    namespace 'de.rechnungpdf.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'de.rechnungpdf.app'
+        minSdk 29
+        targetSdk 34
+        versionCode run
+        versionName "1.${run}"
+    }
+    signingConfigs {
+        rel {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'rechnung'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig ks ? signingConfigs.rel : signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
