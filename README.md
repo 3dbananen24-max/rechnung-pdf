@@ -8,6 +8,13 @@ Programm für PC und Handy: Rechnungen schreiben, Kunden speichern, PDFs bearbei
 - **Rechnung:** Kunde wählen, Positionen eintragen, PDF wird erstellt. Fortlaufende Nummern, USt. oder Kleinunternehmer (§ 19 UStG).
 - **Angebote:** schreiben und mit einem Klick zur Rechnung machen.
 - **Offen/Bezahlt:** Übersicht über offene, überfällige und bezahlte Rechnungen, mit Zahlungserinnerung und Mahnung als PDF.
+- **Gutschrift & Storno:** Gutschriften schreiben, Rechnungen mit einem Klick stornieren.
+- **Rabatt, Skonto, QR-Code:** Rabatt in %, Skonto-Hinweis und GiroCode zum Bezahlen per Banking-App.
+- **Artikelliste:** feste Leistungen mit Preis per Antippen einfügen.
+- **Ausgaben:** mit Belegfoto erfassen.
+- **Übersicht & Export:** Jahresübersicht, Excel-Listen (CSV) und ZIP-Paket für den Steuerberater.
+- **Wiederkehrende Rechnungen:** werden jeden Monat automatisch erstellt.
+- **Per E-Mail senden**, **eigene Rechnungsvorlage** (PDF/Foto hochladen, Felder antippen) und **PIN-/Fingerabdruck-Sperre**.
 - **Kunden:** werden automatisch gespeichert.
 - **PDF bearbeiten:** PDFs und Fotos zusammenfügen, Seiten drehen, verschieben, löschen, Text und Unterschrift einsetzen.
 

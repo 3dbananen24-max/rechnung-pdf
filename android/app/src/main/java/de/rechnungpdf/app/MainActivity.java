@@ -5,6 +5,9 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -20,6 +23,8 @@ import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final int PICK = 1;
+    private static final int CAM = 2;
+    private Uri camUri;
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
 
@@ -49,6 +54,20 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = cb;
+                if (p.isCaptureEnabled()) {
+                    try {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Beleg_" + System.currentTimeMillis() + ".jpg");
+                        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Rechnung-PDF");
+                        camUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        Intent c = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        c.putExtra(MediaStore.EXTRA_OUTPUT, camUri);
+                        c.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        startActivityForResult(c, CAM);
+                        return true;
+                    } catch (Exception e) { camUri = null; }
+                }
                 ArrayList<String> types = new ArrayList<>();
                 for (String t : p.getAcceptTypes()) {
                     t = t.trim();
@@ -78,6 +97,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int code, Intent data) {
+        if (req == CAM && fileCb != null) {
+            if (code == RESULT_OK && camUri != null) fileCb.onReceiveValue(new Uri[]{camUri});
+            else { if (camUri != null) try { getContentResolver().delete(camUri, null, null); } catch (Exception ignored) { } fileCb.onReceiveValue(null); }
+            fileCb = null; camUri = null; return;
+        }
         if (req != PICK || fileCb == null) { super.onActivityResult(req, code, data); return; }
         Uri[] res = null;
         if (code == RESULT_OK && data != null) {
@@ -98,18 +122,23 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
+    private Uri write(String name, String b64, String mime) throws Exception {
+        byte[] d = Base64.decode(b64, Base64.DEFAULT);
+        ContentValues cv = new ContentValues();
+        cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+        cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+        cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Rechnung-PDF");
+        Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+        if (u == null) throw new Exception("kein Speicherplatz");
+        try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(d); }
+        return u;
+    }
+
     class Bridge {
         @JavascriptInterface
         public String save(String name, String b64, String mime) {
             try {
-                byte[] d = Base64.decode(b64, Base64.DEFAULT);
-                ContentValues cv = new ContentValues();
-                cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                cv.put(MediaStore.Downloads.MIME_TYPE, mime);
-                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Rechnung-PDF");
-                final Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                if (u == null) return "kein Speicherplatz";
-                try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(d); }
+                final Uri u = write(name, b64, mime);
                 final String m = mime;
                 runOnUiThread(() -> {
                     try {
@@ -124,6 +153,55 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return String.valueOf(e.getMessage());
             }
+        }
+
+        @JavascriptInterface
+        public String share(String name, String b64, String mime, String to, String subject, String text) {
+            try {
+                final Uri u = write(name, b64, mime);
+                runOnUiThread(() -> {
+                    try {
+                        Intent sh = new Intent(Intent.ACTION_SEND);
+                        sh.setType(mime);
+                        sh.putExtra(Intent.EXTRA_STREAM, u);
+                        if (to != null && !to.isEmpty()) sh.putExtra(Intent.EXTRA_EMAIL, new String[]{to});
+                        sh.putExtra(Intent.EXTRA_SUBJECT, subject);
+                        sh.putExtra(Intent.EXTRA_TEXT, text);
+                        sh.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(sh, "Senden mit"));
+                    } catch (Exception ignored) { }
+                });
+                return "ok";
+            } catch (Exception e) {
+                return String.valueOf(e.getMessage());
+            }
+        }
+
+        @JavascriptInterface
+        public boolean canBio() {
+            try {
+                BiometricManager bm = getSystemService(BiometricManager.class);
+                return bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void bio() {
+            runOnUiThread(() -> {
+                try {
+                    BiometricPrompt bp = new BiometricPrompt.Builder(MainActivity.this)
+                        .setTitle("Rechnung & PDF entsperren")
+                        .setSubtitle("Fingerabdruck auflegen")
+                        .setNegativeButton("Mit PIN", getMainExecutor(), (d, w) -> { })
+                        .build();
+                    bp.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override
+                        public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                            web.evaluateJavascript("window.__bioOk&&window.__bioOk()", null);
+                        }
+                    });
+                } catch (Exception ignored) { }
+            });
         }
     }
 }
