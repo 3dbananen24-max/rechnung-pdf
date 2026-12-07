@@ -1,0 +1,17 @@
+# Rechnung & PDF
+
+Programm für PC und Handy: Rechnungen schreiben, Kunden speichern, PDFs bearbeiten.
+
+**Starten:** https://3dbananen24-max.github.io/rechnung-pdf/
+
+- **Briefkopf:** einmal eintragen (oder Logo bzw. fertiges Briefpapier als Bild/PDF hochladen), er wird gemerkt.
+- **Rechnung:** Kunde wählen, Positionen eintragen, PDF wird erstellt. Fortlaufende Nummern, USt. oder Kleinunternehmer (§ 19 UStG).
+- **Kunden:** werden automatisch gespeichert.
+- **PDF bearbeiten:** PDFs und Fotos zusammenfügen, Seiten drehen, verschieben, löschen, Text und Unterschrift einsetzen.
+
+Läuft komplett im Browser, auch ohne Internet. Die Daten bleiben auf dem jeweiligen Gerät
+(nicht auf GitHub). Übertragen zwischen PC und Handy: *Briefkopf → Alle Daten sichern* und auf dem anderen Gerät *Sicherung laden*.
+
+Als App installieren: Seite öffnen, dann im Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+
+Bibliotheken: pdf-lib (MIT), PDF.js (Apache 2.0) – direkt in `index.html` eingebettet.
