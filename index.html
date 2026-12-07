@@ -92,7 +92,8 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <div class="row"><div><label for="rk_zusatz">Zusatz (z. B. Ansprechpartner)</label><input id="rk_zusatz"></div><div><label for="rk_mail">E-Mail</label><input id="rk_mail" type="email"></div></div>
 <div class="row"><div><label for="rk_str">Straße und Nr.</label><input id="rk_str"></div><div><label for="rk_ort">PLZ und Ort</label><input id="rk_ort"></div></div>
 <label class="chk" id="rSaveWrap"><input type="checkbox" id="rSave" checked> Kunden merken</label>
-<div class="row"><div><label for="rNr" id="lNr">Rechnungsnummer</label><input id="rNr"></div><div><label for="rDatum" id="lDat">Rechnungsdatum</label><input type="date" id="rDatum"></div><div id="ldWrap"><label for="rLdatum">Leistungsdatum</label><input type="date" id="rLdatum"></div></div>
+<div class="row"><div><label for="rNr" id="lNr">Rechnungsnummer</label><input id="rNr"></div><div><label for="rDatum" id="lDat">Rechnungsdatum</label><input type="date" id="rDatum"></div><div id="ldWrap"><label for="rLdatum">Leistungsdatum (von)</label><input type="date" id="rLdatum"></div><div id="ld2Wrap"><label for="rLdatum2">bis (optional)</label><input type="date" id="rLdatum2"></div></div>
+<div class="f"><label for="rAuftrag" id="lAuftrag">Auftrag (optional, z. B. Objektanschrift oder Fahrzeug / Kennzeichen)</label><input id="rAuftrag"></div>
 <h3>Positionen</h3>
 <div class="pos poshead"><span>Beschreibung</span><span>Menge</span><span>Einheit</span><span>Einzelpreis €</span><span></span></div>
 <div id="posList"></div>
@@ -138,6 +139,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <section class="view hide" id="v-kopf">
 <h2>Einstellungen &amp; Briefkopf</h2>
 <p class="hint" style="margin-top:-6px">Wird einmal eingetragen und dann gemerkt – Änderungen speichern sich sofort.</p>
+<div class="row" style="max-width:520px"><div><label for="k_design">Aussehen der Rechnungen</label><select id="k_design"><option value="klassisch">Klassisch</option><option value="modern">Modern blau (Tabelle mit Farbbalken)</option></select></div></div>
 <div class="kgrid" id="kopfForm"></div>
 <div class="f" style="max-width:760px"><label for="k_mailText">E-Mail-Text ({art}, {nr} und {name} werden automatisch ersetzt)</label><textarea id="k_mailText" rows="5"></textarea></div>
 <label class="chk"><input type="checkbox" id="k_qr"> QR-Code zum Bezahlen (GiroCode) auf Rechnungen drucken – braucht deine IBAN</label>
@@ -2675,11 +2677,11 @@ function sure(btn,fn){if(btn.dataset.sure){fn();return}btn.dataset.sure=1;const 
 
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
 /* ---------- Speicher: Claude-Konto (PC + Handy) oder dieses Gerät ---------- */
-const DEF={firma:'',name:'',str:'',ort:'',tel:'',mail:'',web:'',stnr:'',ustid:'',bank:'',iban:'',bic:'',ku:false,ust:19,ziel:14,prefix:'RE-',prefixA:'AN-',prefixG:'GS-',skonto:0,skontoTage:7,qr:true,pin:'',mailText:'Guten Tag,\n\nanbei erhalten Sie {art} {nr} als PDF.\n\nMit freundlichen Grüßen\n{name}',einlA:'Vielen Dank für Ihre Anfrage. Gerne biete ich Ihnen folgende Leistungen an:',einl:'Vielen Dank für Ihren Auftrag. Ich berechne Ihnen folgende Leistungen:',gruss:'Mit freundlichen Grüßen'};
+const DEF={firma:'',name:'',str:'',ort:'',tel:'',mail:'',web:'',stnr:'',ustid:'',bank:'',iban:'',bic:'',ku:false,ust:19,ziel:14,design:'klassisch',slogan:'',spalte:'Leistung',auftragLabel:'Auftrag',prefix:'RE-',prefixA:'AN-',prefixG:'GS-',skonto:0,skontoTage:7,qr:true,pin:'',mailText:'Guten Tag,\n\nanbei erhalten Sie {art} {nr} als PDF.\n\nMit freundlichen Grüßen\n{name}',einlA:'Vielen Dank für Ihre Anfrage. Gerne biete ich Ihnen folgende Leistungen an:',einl:'Vielen Dank für Ihren Auftrag. Ich berechne Ihnen folgende Leistungen:',gruss:'Mit freundlichen Grüßen'};
 const S={kopf:{...DEF},next:1,nextA:1,nextG:1,ang:[],artikel:[],ausg:[],kunden:[],rech:[],logo:'',sig:'',sigAR:.35,bp:'',bpImg:'',vl:{src:'',img:'',fields:[]}};
 const DOCS={kopf:()=>({kopf:S.kopf,next:S.next,nextA:S.nextA,nextG:S.nextG}),artikel:()=>({list:S.artikel}),ausg:()=>({list:S.ausg}),ang:()=>({list:S.ang}),kunden:()=>({list:S.kunden}),rech:()=>({list:S.rech}),media:()=>({logo:S.logo,sig:S.sig,sigAR:S.sigAR}),bp:()=>({bp:S.bp,img:S.bpImg}),vorlage:()=>({src:S.vl.src,img:S.vl.img,fields:S.vl.fields})};
 function apply(k,d){d=JSON.parse(JSON.stringify(d||{}));
- if(k==='kopf'){S.kopf={...DEF,...(d.kopf||{})};S.next=Math.max(1,parseInt(d.next)||1);S.nextA=Math.max(1,parseInt(d.nextA)||1);S.nextG=Math.max(1,parseInt(d.nextG)||1)}
+ if(k==='kopf'){S.kopf={...DEF,...(d.kopf||{})};if('next' in d)S.next=Math.max(1,parseInt(d.next)||1);if('nextA' in d)S.nextA=Math.max(1,parseInt(d.nextA)||1);if('nextG' in d)S.nextG=Math.max(1,parseInt(d.nextG)||1)}
  if(k==='artikel')S.artikel=Array.isArray(d.list)?d.list:[];
  if(k==='ausg')S.ausg=Array.isArray(d.list)?d.list:[];
  if(k==='ang')S.ang=Array.isArray(d.list)?d.list:[];
@@ -2687,7 +2689,7 @@ function apply(k,d){d=JSON.parse(JSON.stringify(d||{}));
  if(k==='rech')S.rech=Array.isArray(d.list)?d.list:[];
  if(k==='vorlage'){const ok=v=>typeof v==='string'&&/^data:(application\/pdf|image\/)/.test(v)?v:'';S.vl={src:ok(d.src),img:ok(d.img),fields:Array.isArray(d.fields)?d.fields.filter(f=>f&&VF[f.key]&&isFinite(f.x)&&isFinite(f.y)).map(f=>({key:f.key,x:+f.x,y:+f.y,size:+f.size||10,al:f.al==='r'?'r':'l',lh:+f.lh||7,text:String(f.text||'')})):[]}}
  if(k==='bp'){S.bp=typeof d.bp==='string'&&/^data:(application\/pdf|image\/)/.test(d.bp)?d.bp:'';S.bpImg=typeof d.img==='string'&&d.img.startsWith('data:image/')?d.img:''}
- if(k==='media'){S.logo=typeof d.logo==='string'&&d.logo.startsWith('data:image/')?d.logo:'';S.sig=typeof d.sig==='string'&&d.sig.startsWith('data:image/png')?d.sig:'';S.sigAR=+d.sigAR||.35}}
+ if(k==='media'){if('logo' in d)S.logo=typeof d.logo==='string'&&d.logo.startsWith('data:image/')?d.logo:'';if('sig' in d){S.sig=typeof d.sig==='string'&&d.sig.startsWith('data:image/png')?d.sig:'';S.sigAR=+d.sigAR||.35}}}
 const LS='rechnungpdf.v1.';
 const lsGet=k=>{try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):null}catch{return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch{}};
@@ -2703,17 +2705,18 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)))
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
 
 /* ---------- Briefkopf ---------- */
-const KF=[['firma','Firma / Name ganz oben'],['name','Inhaber/in'],['str','Straße und Nr.'],['ort','PLZ und Ort'],['tel','Telefon'],['mail','E-Mail'],['web','Webseite'],['stnr','Steuernummer'],['ustid','USt-IdNr. (falls vorhanden)'],['bank','Bank'],['iban','IBAN'],['bic','BIC'],['prefix','Rechnungsnummer beginnt mit'],['prefixA','Angebotsnummer beginnt mit'],['prefixG','Gutschriftnummer beginnt mit'],['skonto','Standard-Skonto in % (0 = keins)'],['skontoTage','Skonto-Frist in Tagen'],['ziel','Zahlungsziel in Tagen'],['ust','Standard-Umsatzsteuer in %'],['einl','Einleitungssatz Rechnung'],['einlA','Einleitungssatz Angebot'],['gruss','Grußformel']];
+const KF=[['firma','Firma / Name ganz oben'],['slogan','Untertitel (z. B. Branche)'],['name','Inhaber/in'],['str','Straße und Nr.'],['ort','PLZ und Ort'],['tel','Telefon'],['mail','E-Mail'],['web','Webseite'],['stnr','Steuernummer'],['ustid','USt-IdNr. (falls vorhanden)'],['bank','Bank'],['iban','IBAN'],['bic','BIC'],['prefix','Rechnungsnummer beginnt mit'],['prefixA','Angebotsnummer beginnt mit'],['prefixG','Gutschriftnummer beginnt mit'],['skonto','Standard-Skonto in % (0 = keins)'],['skontoTage','Skonto-Frist in Tagen'],['ziel','Zahlungsziel in Tagen'],['ust','Standard-Umsatzsteuer in %'],['spalte','Überschrift der Leistungsspalte'],['auftragLabel','Bezeichnung für „Auftrag“'],['einl','Einleitungssatz Rechnung'],['einlA','Einleitungssatz Angebot'],['gruss','Grußformel']];
 function renderKopf(){
  $('#kopfForm').innerHTML=KF.map(([k,l])=>`<div class="f"><label for="k_${k}">${l}</label><input id="k_${k}" data-k="${k}" ${(k==='ziel'||k==='ust'||k==='skonto'||k==='skontoTage')?'inputmode="decimal"':''}></div>`).join('');
  KF.forEach(([k])=>{$('#k_'+k).value=S.kopf[k]??''});
- vlUI();$('#k_ku').checked=!!S.kopf.ku;$('#k_qr').checked=!!S.kopf.qr;$('#k_mailText').value=S.kopf.mailText||DEF.mailText;pinUI();$('#k_next').value=S.next;$('#k_nextA').value=S.nextA;
+ vlUI();$('#k_design').value=S.kopf.design||'klassisch';$('#k_ku').checked=!!S.kopf.ku;$('#k_qr').checked=!!S.kopf.qr;$('#k_mailText').value=S.kopf.mailText||DEF.mailText;pinUI();$('#k_next').value=S.next;$('#k_nextA').value=S.nextA;
  $('#logoBox').innerHTML=S.logo?`<img src="${esc(S.logo)}" alt="Logo">`:'Kein Logo';$('#logoDel').classList.toggle('hide',!S.logo);
  $('#bpBox').innerHTML=S.bpImg?`<img src="${esc(S.bpImg)}" alt="Briefpapier">`:'Keins';$('#bpDel').classList.toggle('hide',!S.bp);
  $('#sigBox').innerHTML=S.sig?`<img class="sigimg" src="${esc(S.sig)}" alt="Unterschrift">`:'Noch keine';$('#sigDel').classList.toggle('hide',!S.sig);
 }
 $('#kopfForm').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.kopf[k]=(k==='ziel'||k==='ust'||k==='skonto'||k==='skontoTage')?num(e.target.value):e.target.value;afterKopf()});
 $('#kopfForm').addEventListener('change',()=>persist('kopf'));
+$('#k_design').addEventListener('change',e=>{S.kopf.design=e.target.value;persist('kopf');renderPaper();toast('Aussehen geändert – Vorschau unter „Rechnung“')});
 $('#k_qr').addEventListener('change',e=>{S.kopf.qr=e.target.checked;persist('kopf');renderPaper()});
 $('#k_mailText').addEventListener('change',e=>{S.kopf.mailText=e.target.value;persist('kopf')});
 $('#k_ku').addEventListener('change',e=>{S.kopf.ku=e.target.checked;persist('kopf');afterKopf()});
@@ -2768,7 +2771,7 @@ function calc(inv){const sub=r2((inv.pos||[]).reduce((s,p)=>s+num(p.m)*num(p.p),
 function ustUI(){$('#ustRow').classList.toggle('hide',!!S.kopf.ku);$('#kuNote').classList.toggle('hide',!S.kopf.ku);$('#kopfHint').classList.toggle('hide',!!(S.kopf.firma||S.kopf.name))}
 function fillForm(){$('#rKunde').value=D.kid;['name','zusatz','str','ort','mail'].forEach(f=>$('#rk_'+f).value=D.k[f]||'');$('#rSave').checked=D.save;$('#rSaveWrap').classList.toggle('hide',!!D.kid);
  const TT={R:['Neue Rechnung','Rechnungsnummer','Rechnungsdatum'],A:['Neues Angebot','Angebotsnummer','Angebotsdatum'],G:['Neue Gutschrift','Gutschriftnummer','Datum']}[D.typ]||[];
- $$('[data-typ]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.typ===D.typ)));$('#fTitle').textContent=TT[0];$('#lNr').textContent=TT[1];$('#lDat').textContent=TT[2];$('#ldWrap').classList.toggle('hide',D.typ!=='R');
+ $$('[data-typ]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.typ===D.typ)));$('#fTitle').textContent=TT[0];$('#lNr').textContent=TT[1];$('#lDat').textContent=TT[2];$('#ldWrap').classList.toggle('hide',D.typ!=='R');$('#ld2Wrap').classList.toggle('hide',D.typ!=='R');$('#rLdatum2').value=D.ldatum2||'';$('#rAuftrag').value=D.auftrag||'';$('#lAuftrag').textContent=(S.kopf.auftragLabel||'Auftrag')+' (optional, z. B. Objektanschrift oder Fahrzeug / Kennzeichen)';
  $('#rCreate').textContent=WORD[D.typ]+' erstellen & als PDF speichern';$('#skoWrap').classList.toggle('hide',D.typ!=='R');$('#wiedWrap').classList.toggle('hide',D.typ!=='R');
  $('#rRab').value=D.rab||'';$('#rSko').value=D.sko||'';$('#rWied').checked=!!D.wied;
  $('#fromA').classList.toggle('hide',!D.fromA);if(D.fromA){const an=S.ang.find(x=>x.id===D.fromA);$('#fromA').textContent='Aus Angebot '+(an?an.nr:'')}
@@ -2784,6 +2787,8 @@ $('#rDatum').addEventListener('input',e=>{D.datum=e.target.value||today();upd()}
 $('#rLdatum').addEventListener('input',e=>{D.ldatum=e.target.value;upd()});
 $('#rUst').addEventListener('change',e=>{D.ust=num(e.target.value);upd()});
 $('#rNotiz').addEventListener('input',e=>{D.notiz=e.target.value;upd()});
+$('#rLdatum2').addEventListener('input',e=>{D.ldatum2=e.target.value;upd()});
+$('#rAuftrag').addEventListener('input',e=>{D.auftrag=e.target.value;upd()});
 $('#rRab').addEventListener('input',e=>{D.rab=e.target.value;upd()});
 $('#rSko').addEventListener('input',e=>{D.sko=e.target.value;upd()});
 $('#rWied').addEventListener('change',e=>{D.wied=e.target.checked;upd()});
@@ -2823,10 +2828,10 @@ function docText(inv,mahn=0){const K=inv.kopf||S.kopf,c=calc(inv),t=inv.typ||'R'
  if(t==='S')return{title:'Stornorechnung',info:[['Rechnungsnr.',inv.nr],['Datum',deDate(inv.datum)],['Storno zu',inv.ref||''],...kn],einl:`Guten Tag,\nhiermit storniere ich die Rechnung Nr. ${inv.ref||''} vom ${deDate(inv.refDatum)} vollständig.`,rows,tot,qr:'',
    foot:ku+'Die ursprüngliche Rechnung ist damit aufgehoben.'+no+gr};
  const sk=num(inv.sko);const skl=sk>0?`\nBei Zahlung bis zum ${deDate(addDays(inv.datum||today(),num(K.skontoTage)||7))} können Sie ${fmtN(sk)} % Skonto abziehen und zahlen dann nur ${eur(r2(c.gross*(1-sk/100)))}.`:'';
- return{title:'Rechnung',info:[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Leistungsdatum',deDate(inv.ldatum||inv.datum)],...kn],einl:K.einl,rows,tot,qr:epc(K,c.gross,inv.nr),
+ return{title:'Rechnung',info:[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Leistungsdatum',deDate(inv.ldatum||inv.datum)+(inv.ldatum2?' – '+deDate(inv.ldatum2):'')],...kn,...(inv.auftrag?[['Auftrag',inv.auftrag]]:[])],einl:K.einl,rows,tot,qr:epc(K,c.gross,inv.nr),
   foot:ku+`Bitte überweisen Sie den Betrag von ${eur(c.gross)} bis zum ${deDate(dueOf(inv))} unter Angabe der Rechnungsnummer ${inv.nr}${kto}.`+skl+no+gr}}
 
-function renderPaper(){const inv=curInv(),K=inv.kopf,X=docText(inv);if(useVl()){$('#paper').innerHTML=vlPreview(inv);return}
+function renderPaper(){const inv=curInv(),K=inv.kopf,X=docText(inv);if(useVl()){$('#paper').innerHTML=vlPreview(inv);return}if(isModern()){$('#paper').innerHTML=modernPreview(inv);return}
  const m=n=>`calc(var(--mm)*${n})`,fs=pt=>`calc(var(--mm)*${(pt*.3528).toFixed(3)})`;
  const a=(l,t,html,st='')=>`<div class="a" style="left:${m(l)};top:${m(t)};${st}">${html}</div>`;
  let h='';const bp=!!S.bpImg;
@@ -2853,7 +2858,7 @@ function renderPaper(){const inv=curInv(),K=inv.kopf,X=docText(inv);if(useVl()){
  if(!bp)h+=`<div style="position:absolute;left:0;right:0;bottom:0;height:${m(30)};background:#fff"></div><div class="a" style="left:${m(20)};right:${m(20)};bottom:${m(8)};border-top:1px solid #d5dbe8;padding-top:${m(2)};display:grid;grid-template-columns:repeat(3,1fr);gap:${m(3)};font-size:${fs(7)};color:#5d6475;line-height:1.35">${fc.map(cl=>`<div>${cl.filter(Boolean).map(esc).join('<br>')}</div>`).join('')}</div>`;
  $('#paper').innerHTML=h}
 
-async function buildInvoice(inv,mahn=0){if(!mahn&&useVl())return buildFromTemplate(inv);
+async function buildInvoice(inv,mahn=0){if(!mahn&&useVl())return buildFromTemplate(inv);if(isModern())return buildModern(inv,mahn);
  const {PDFDocument,StandardFonts,rgb}=PDFLib;const K=inv.kopf||S.kopf,Xt=docText(inv,mahn);
  const doc=await PDFDocument.create();doc.setTitle(T(Xt.title+' '+inv.nr));doc.setAuthor(T(K.firma||K.name));
  const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -2899,7 +2904,7 @@ $('#rCreate').addEventListener('click',async e=>{const btn=e.currentTarget;const
  try{
   if(!D.kid&&D.save){const k={id:'k'+Date.now().toString(36),...inv.k,nr:inv.k.nr||nextKNr()};S.kunden.push(k);inv.kid=k.id;inv.k={...inv.k,nr:k.nr};persist('kunden')}
   else if(D.kid){const k=S.kunden.find(x=>x.id===D.kid);if(k){const ch=['name','zusatz','str','ort','mail'].some(f=>(k[f]||'')!==(inv.k[f]||''));if(ch){Object.assign(k,{name:inv.k.name,zusatz:inv.k.zusatz,str:inv.k.str,ort:inv.k.ort,mail:inv.k.mail});persist('kunden')}}}
-  const rec={id:(A?'a':'r')+Date.now().toString(36),typ:T0,kid:inv.kid,k:inv.k,nr:inv.nr,datum:inv.datum,ldatum:T0==='R'?inv.ldatum:'',ust:inv.ust,ku:!!inv.ku,pos:inv.pos,notiz:inv.notiz,rab:D.rab||'',sko:T0==='R'?(D.sko||''):'',kopf:kopfSnap(),created:Date.now()};
+  const rec={id:(A?'a':'r')+Date.now().toString(36),typ:T0,kid:inv.kid,k:inv.k,nr:inv.nr,datum:inv.datum,ldatum:T0==='R'?inv.ldatum:'',ldatum2:T0==='R'?(D.ldatum2||''):'',auftrag:D.auftrag||'',ust:inv.ust,ku:!!inv.ku,pos:inv.pos,notiz:inv.notiz,rab:D.rab||'',sko:T0==='R'?(D.sko||''):'',kopf:kopfSnap(),created:Date.now()};
   if(A)rec.st='offen';else Object.assign(rec,{paid:T0==='G',paidAt:T0==='G'?inv.datum:'',mahn:0,mahnAt:''});
   if(T0==='R'&&D.wied){rec.wied=true;rec.wiedNext=addMonths(inv.datum,1)}
   const bytes=await buildInvoice(rec);
@@ -2949,7 +2954,7 @@ $('#arch').addEventListener('click',async e=>{const b=e.target.closest('button')
  }catch(err){console.error(err);toast('Das hat nicht geklappt')}});
 $('#angList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.gr||d.gm||d.gp||d.gx||d.gd;const a=S.ang.find(x=>x.id===id);if(!a)return;
  try{
- if(d.gr){D={...newDraft('R'),kid:S.kunden.some(k=>k.id===a.kid)?a.kid:'',k:{...a.k},ust:a.ust,pos:JSON.parse(JSON.stringify(a.pos)),notiz:a.notiz||'',rab:a.rab||'',fromA:a.id};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Angebot '+a.nr+' übernommen – jetzt Rechnung erstellen')}
+ if(d.gr){D={...newDraft('R'),kid:S.kunden.some(k=>k.id===a.kid)?a.kid:'',k:{...a.k},ust:a.ust,pos:JSON.parse(JSON.stringify(a.pos)),notiz:a.notiz||'',rab:a.rab||'',auftrag:a.auftrag||'',fromA:a.id};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Angebot '+a.nr+' übernommen – jetzt Rechnung erstellen')}
  if(d.gm)await sendMail(a,await buildInvoice(a),'Angebot');
  if(d.gp)await saveFile('Angebot '+a.nr+'.pdf',await buildInvoice(a));
  if(d.gx){a.st=a.st==='abgelehnt'?'offen':'abgelehnt';persist('ang');renderArch()}
@@ -2964,6 +2969,68 @@ async function sendMail(r,bytes,word){const name=word+' '+r.nr+'.pdf',to=(r.k&&r
  const a=document.createElement('a');a.href='mailto:'+to+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
  toast('PDF gespeichert – im E-Mail-Programm bitte als Anhang hinzufügen.'+(to?'':' Beim Kunden ist keine E-Mail-Adresse hinterlegt.'),7000)}
 async function sendOrSave(r,bytes,word){if(r.k&&r.k.mail)return sendMail(r,bytes,word);return saveFile(word+' '+r.nr+'.pdf',bytes)}
+
+/* ---------- Design „Modern blau“ ---------- */
+const MD={pri:'#124975',ink:'#20374A',rule:'#4F81BD',band:'#19496D',r1:'#EEF4F7',r2:'#F7F9FA'};
+const LBL={'Rechnungsnr.':'Rechnungsnummer','Angebotsnr.':'Angebotsnummer','Gutschriftnr.':'Gutschriftnummer','Kundennr.':'Kundennummer','Leistungsdatum':'Leistungsdatum / -zeitraum'};
+const isModern=()=>S.kopf.design==='modern';
+function modernOps(inv,mahn,meas,opt={}){const K=inv.kopf||S.kopf,X=docText(inv,mahn),c=calc(inv),H=841.89,L=56.8,BOT=H-100;const t=inv.typ||'R';
+ const pages=[];let ops;const tx=(x,y,s,o={})=>{if(s===''||s==null)return;ops.push({k:'t',x,y,s:String(s),z:o.z||10,b:!!o.b,c:o.c||MD.ink,al:o.al||'l'})};
+ const wrap=(s,z,b,w)=>{const out=[];for(const para of String(s??'').split('\n')){let l='';for(const wd of para.split(/ +/)){const q=l?l+' '+wd:wd;if(l&&meas(q,z,b)>w){out.push(l);l=wd}else l=q}out.push(l)}return out};
+ const bp=!!S.bp;
+ const newPage=()=>{ops=[];pages.push(ops);if(bp){ops.push({k:'bp'});return}
+  const f0=[K.tel&&'Tel. '+K.tel,K.mail,K.web].filter(Boolean).join('  ·  '),f1=[K.name||K.firma,K.bank,K.bic&&'BIC '+K.bic].filter(Boolean).join('  ·  '),f2=[K.iban&&'IBAN '+K.iban,K.stnr&&'Steuernummer '+K.stnr,K.ustid&&'USt-IdNr. '+K.ustid].filter(Boolean).join('  ·  ');
+  tx(L,782.8,f0,{z:9});tx(L,793.6,f1,{z:9});tx(L,804.4,f2,{z:9})};
+ newPage();
+ if(!bp){if(S.logo)ops.push({k:'logo',x:422,y:42,w:102,h:86.5});
+  const has=K.firma||K.name;tx(62.2,63.1,K.firma||K.name||'Dein Name / Firma',{z:22,b:1,c:has?MD.pri:'#9aa9b8'});
+  let yy=83.4;if(K.slogan){tx(62.2,yy,K.slogan,{z:14,b:1});yy+=14}
+  if(K.firma&&K.name){tx(62.2,yy,K.name,{z:10});yy+=13.2}tx(62.2,yy,[K.str,K.ort].filter(Boolean).join(' · '),{z:10})}
+ const k=inv.k||{};const rl=[k.name||(opt.preview?'Kundenname':''),k.zusatz,k.str,k.ort].filter(Boolean);rl.forEach((l,i)=>tx(L,167.8+i*14.5,l,{z:11,c:!k.name&&i===0?'#9aa9b8':MD.ink}));
+ tx(L,253.3,X.title,{z:26,b:1,c:'#000000'});ops.push({k:'l',x1:56.5,x2:538,y:263.5,c:MD.rule,w:.8});
+ const info=X.info.filter(([l])=>l!=='Auftrag').map(([l,v])=>[LBL[l]||l,v]);const xs=info.length<=3?[62.2,220.9,373.95]:[62.2,175,288,440];
+ info.slice(0,4).forEach(([l,v],i)=>{tx(xs[i],287.3,l,{z:9,b:1});tx(xs[i],300.9,v,{z:10.5})});
+ if(inv.auftrag&&!mahn){const lab=K.auftragLabel||'Auftrag';tx(L,333.75,lab,{z:10,b:1});tx(L+meas(lab,10,true)+8.5,333.75,inv.auftrag,{z:10.5})}
+ let y=343;const head=()=>{ops.push({k:'r',x:56.5,y,w:481.5,h:25,c:MD.band});const o={z:9.5,b:1,c:'#FFFFFF'};tx(62.2,y+14.7,mahn?'Offene Rechnung':(K.spalte||'Leistung'),o);if(!mahn){tx(274.75,y+14.7,'Menge / Einheit',o);tx(451,y+14.7,'Einzelpreis',{...o,al:'r'})}tx(533.3,y+14.7,'Betrag',{...o,al:'r'});y+=25};
+ head();
+ const rows=X.rows.length?X.rows:opt.preview?[{b:'Beschreibung der Leistung',m:'1 Stk.',p:eur(0),s:eur(0)}]:[];
+ rows.forEach((r,i)=>{const ls=wrap(r.b,9.5,false,mahn?380:204);const h=Math.max(24.7,ls.length*11.5+13.2);if(y+h>BOT){newPage();y=60;head()}
+  ops.push({k:'r',x:56.5,y,w:481.5,h,c:i%2?MD.r2:MD.r1});ls.forEach((l,j)=>tx(62.2,y+14.4+j*11.5,l,{z:9.5}));tx(274.75,y+14.4,r.m,{z:9.5});tx(451,y+14.4,r.p,{z:9.5,al:'r'});tx(533.3,y+14.4,r.s,{z:9.5,al:'r'});y+=h});
+ const tot=X.tot.map(([l,v,b])=>[b&&t==='R'&&!mahn?'Rechnungsbetrag':l,v,b]);const qrOn=!!X.qr;
+ const need=tot.length*16+(qrOn?80:30);if(y+need>BOT){newPage();y=70}
+ const qTop=y+8;if(qrOn){ops.push({k:'qr',x:L,y:qTop,s:68,d:X.qr});tx(L,qTop+78,'Mit Banking-App scannen',{z:6.5})}
+ y+=23;const lx=Math.min(470.9,...tot.map(([l,v,b])=>533.3-meas(v,b?14:10.5,!!b)-18));for(const[l,v,b]of tot){if(b){y+=tot.length>1?5:0;tx(lx,y,l,{z:14,b:1,al:'r'});tx(533.3,y,v,{z:14,b:1,al:'r'});y+=20}else{tx(lx,y,l,{z:10.5,al:'r'});tx(533.3,y,v,{z:10.5,al:'r'});y+=15}}
+ y-=20;if(qrOn)y=Math.max(y,qTop+78);
+ const paras=[];const K19='Für diese Leistungen gilt die Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.';
+ if(t==='R'&&!mahn){if(c.ku)paras.push({s:K19,z:10,g:19.8});const sk=num(inv.sko);
+  paras.push({s:`Bitte überweisen Sie den Rechnungsbetrag bis zum ${deDate(dueOf(inv))} und geben Sie die Rechnungsnummer als Verwendungszweck an.`+(sk>0?` Bei Zahlung bis zum ${deDate(addDays(inv.datum||today(),num(K.skontoTage)||7))} können Sie ${fmtN(sk)} % Skonto abziehen (${eur(r2(c.gross*(1-sk/100)))}).`:''),z:10.5,g:c.ku?26.8:19.8});
+  if(inv.notiz)paras.push({s:inv.notiz,z:10.5,g:17.8});if(K.gruss)paras.push({s:K.gruss,z:10.5,g:17.8,c:'#000000'})}
+ else{let g=19.8;for(const p of String(X.foot).split(/\n\n+/)){paras.push({s:p,z:10.5,g});g=20}}
+ for(const p of paras){y+=p.g;const ls=wrap(p.s,p.z,false,400);ls.forEach((l,i)=>{if(y>BOT+30){newPage();y=80}tx(L,y,l,{z:p.z,c:p.c});if(i<ls.length-1)y+=13.9})}
+ return pages}
+function modernPreview(inv){const mc=document.createElement('canvas').getContext('2d');const meas=(s,z,b)=>{mc.font=`${b?'bold ':''}${z}px Helvetica, Arial, sans-serif`;return mc.measureText(s).width};
+ const ops=modernOps(inv,0,meas,{preview:1})[0],u=v=>`calc(var(--mm)*${(v*.3528).toFixed(3)})`;let h='';
+ for(const o of ops){if(o.k==='bp'&&S.bpImg)h+=`<img class="a" alt="" src="${esc(S.bpImg)}" style="left:0;top:0;width:100%;height:100%">`;
+  else if(o.k==='logo')h+=`<img class="a" alt="" src="${esc(S.logo)}" style="left:${u(o.x)};top:${u(o.y)};width:${u(o.w)};height:${u(o.h)};object-fit:contain;object-position:right top">`;
+  else if(o.k==='r')h+=`<div class="a" style="left:${u(o.x)};top:${u(o.y)};width:${u(o.w)};height:${u(o.h)};background:${o.c}"></div>`;
+  else if(o.k==='l')h+=`<div class="a" style="left:${u(o.x1)};top:${u(o.y-o.w/2)};width:${u(o.x2-o.x1)};height:${u(o.w)};background:${o.c}"></div>`;
+  else if(o.k==='qr')h+=`<div class="a" style="left:${u(o.x)};top:${u(o.y)}">${qrSvg(o.d,u(o.s))}</div>`;
+  else if(o.k==='t')h+=`<div class="a" style="left:${u(o.x)};top:${u(o.y-o.z*.93)};font-size:${u(o.z)};line-height:1;font-weight:${o.b?700:400};color:${o.c};white-space:pre;${o.al==='r'?'transform:translateX(-100%)':''}">${esc(o.s)}</div>`}
+ return h}
+async function buildModern(inv,mahn){const {PDFDocument,StandardFonts,rgb}=PDFLib;const doc=await PDFDocument.create();const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);const W=595.28,H=841.89;
+ const K=inv.kopf||S.kopf;doc.setTitle(T(docText(inv,mahn).title+' '+inv.nr));doc.setAuthor(T(K.firma||K.name));
+ const meas=(s,z,b)=>(b?B:F).widthOfTextAtSize(T(s),z);const pages=modernOps(inv,mahn,meas);
+ let bg=null,bgPdf=false,logo=null;if(S.bp){try{if(S.bp.startsWith('data:application/pdf')){[bg]=await doc.embedPdf(S.bp,[0]);bgPdf=true}else bg=S.bp.startsWith('data:image/png')?await doc.embedPng(S.bp):await doc.embedJpg(S.bp)}catch{bg=null}}
+ if(S.logo){try{logo=await doc.embedPng(S.logo)}catch{}}
+ for(const ops of pages){const p=doc.addPage([W,H]);
+  for(const o of ops){if(o.k==='bp'&&bg){if(bgPdf)p.drawPage(bg,{x:0,y:0,width:W,height:H});else p.drawImage(bg,{x:0,y:0,width:W,height:H})}
+   else if(o.k==='logo'&&logo){const s=Math.min(o.w/logo.width,o.h/logo.height),w=logo.width*s,h=logo.height*s;p.drawImage(logo,{x:o.x+o.w-w,y:H-o.y-h,width:w,height:h})}
+   else if(o.k==='r')p.drawRectangle({x:o.x,y:H-o.y-o.h,width:o.w,height:o.h,color:hex(o.c)});
+   else if(o.k==='l')p.drawLine({start:{x:o.x1,y:H-o.y},end:{x:o.x2,y:H-o.y},thickness:o.w,color:hex(o.c)});
+   else if(o.k==='qr'){const q=qrM(o.d);if(q){const n=q.getModuleCount(),cell=o.s/n;for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(q.isDark(r,cc))p.drawRectangle({x:o.x+cc*cell,y:H-o.y-(r+1)*cell,width:cell+.05,height:cell+.05,color:rgb(0,0,0)})}}
+   else if(o.k==='t'){const f=o.b?B:F,s=T(o.s);p.drawText(s,{x:o.al==='r'?o.x-f.widthOfTextAtSize(s,o.z):o.x,y:H-o.y,size:o.z,font:f,color:hex(o.c)})}}}
+ const ps=doc.getPages();if(ps.length>1)ps.forEach((p,i)=>{const s=`Seite ${i+1} von ${ps.length}`;p.drawText(s,{x:533.3-F.widthOfTextAtSize(s,8),y:H-818,size:8,font:F,color:hex(MD.ink)})});
+ return doc.save()}
 
 /* ---------- Eigene Vorlage ---------- */
 const VF={adresse:['Kundenadresse (alle Zeilen)','l'],k_name:['Nur Kundenname','l'],kundennr:['Kundennummer','l'],titel:['Titel (Rechnung, Angebot …)','l'],nr:['Rechnungsnummer','l'],datum:['Rechnungsdatum','l'],ldatum:['Leistungsdatum','l'],faellig:['Fällig am','l'],
