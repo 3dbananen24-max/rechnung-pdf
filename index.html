@@ -56,6 +56,11 @@ main{padding:clamp(18px,3vw,34px) max(4vw,16px) 70px;max-width:1300px;margin:0 a
 .pos textarea{min-height:44px}.poshead{font-size:13px;color:var(--mut);margin-bottom:4px}
 .totals{background:var(--pale);border-radius:10px;padding:12px 14px;margin:14px 0;font-variant-numeric:tabular-nums}
 .totals div{display:flex;justify-content:space-between;gap:10px}.totals .g{font-weight:600;font-size:19px;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.seg{display:inline-flex;background:var(--pale);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:14px}
+.seg button{min-height:40px;padding:6px 18px;border:0;border-radius:8px;background:none;cursor:pointer;font-weight:500;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.st{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;white-space:nowrap}
+.st.ok{background:light-dark(#e2f5e7,#123322);color:light-dark(#17602d,#8fe0a8)}.st.bad{background:light-dark(#fde7e5,#3a1514);color:var(--red)}.st.op{background:var(--pale);color:var(--mut)}
 .paperwrap{container-type:inline-size;position:sticky;top:14px}
 .paper{--mm:calc(100cqw/210);aspect-ratio:210/297;background:#fff;color:#16181f;position:relative;overflow:hidden;font-family:Helvetica,Arial,sans-serif;line-height:1.25;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.1),0 18px 50px rgba(18,64,224,.2)}
 .paper .a{position:absolute;white-space:nowrap}.paper .w{white-space:normal}
@@ -71,13 +76,14 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <div class="banner hide" id="kopfHint">Trag einmal deinen <button class="link" data-go="kopf">Briefkopf</button> ein – er wird gemerkt und steht dann auf jeder Rechnung.</div>
 <div class="two">
 <div>
-<h2>Neue Rechnung</h2>
+<div class="seg" role="group" aria-label="Art"><button data-typ="R" aria-pressed="true">Rechnung</button><button data-typ="A" aria-pressed="false">Angebot</button></div>
+<h2 id="fTitle">Neue Rechnung</h2><p class="hint hide" id="fromA" style="margin-top:-8px"></p>
 <div class="f"><label for="rKunde">Kunde</label><select id="rKunde"></select></div>
 <div class="f"><label for="rk_name">Name / Firma</label><input id="rk_name" autocomplete="off"></div>
 <div class="row"><div><label for="rk_zusatz">Zusatz (z. B. Ansprechpartner)</label><input id="rk_zusatz"></div><div><label for="rk_mail">E-Mail</label><input id="rk_mail" type="email"></div></div>
 <div class="row"><div><label for="rk_str">Straße und Nr.</label><input id="rk_str"></div><div><label for="rk_ort">PLZ und Ort</label><input id="rk_ort"></div></div>
 <label class="chk" id="rSaveWrap"><input type="checkbox" id="rSave" checked> Kunden merken</label>
-<div class="row"><div><label for="rNr">Rechnungsnummer</label><input id="rNr"></div><div><label for="rDatum">Rechnungsdatum</label><input type="date" id="rDatum"></div><div><label for="rLdatum">Leistungsdatum</label><input type="date" id="rLdatum"></div></div>
+<div class="row"><div><label for="rNr" id="lNr">Rechnungsnummer</label><input id="rNr"></div><div><label for="rDatum" id="lDat">Rechnungsdatum</label><input type="date" id="rDatum"></div><div id="ldWrap"><label for="rLdatum">Leistungsdatum</label><input type="date" id="rLdatum"></div></div>
 <h3>Positionen</h3>
 <div class="pos poshead"><span>Beschreibung</span><span>Menge</span><span>Einheit</span><span>Einzelpreis €</span><span></span></div>
 <div id="posList"></div>
@@ -90,8 +96,11 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </div>
 <div class="paperwrap"><div class="paper" id="paper" aria-label="Vorschau der Rechnung"></div><p class="hint">Vorschau der ersten Seite – so sieht das PDF aus.</p></div>
 </div>
-<h3 style="margin-top:34px">Bisherige Rechnungen</h3>
+<h3 style="margin-top:34px">Rechnungen</h3>
+<div class="row" style="align-items:end"><div id="archSum" style="flex:3 1 240px;padding-bottom:10px"></div><div style="flex:0 1 190px"><label for="archF">Anzeigen</label><select id="archF"><option value="all">Alle</option><option value="open">Offen</option><option value="over">Überfällig</option><option value="paid">Bezahlt</option></select></div></div>
 <div id="arch"></div>
+<h3 style="margin-top:34px">Angebote</h3>
+<div id="angList"></div>
 </section>
 
 <style>
@@ -119,7 +128,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <p class="hint" style="margin-top:-6px">Wird einmal eingetragen und dann gemerkt – Änderungen speichern sich sofort.</p>
 <div class="kgrid" id="kopfForm"></div>
 <label class="chk"><input type="checkbox" id="k_ku"> Ich bin Kleinunternehmer (keine Umsatzsteuer, § 19 UStG)</label>
-<div class="row" style="max-width:520px"><div><label for="k_next">Nächste laufende Rechnungsnummer</label><input id="k_next" type="number" min="1" inputmode="numeric"></div></div>
+<div class="row" style="max-width:520px"><div><label for="k_next">Nächste laufende Rechnungsnummer</label><input id="k_next" type="number" min="1" inputmode="numeric"></div><div><label for="k_nextA">Nächste Angebotsnummer</label><input id="k_nextA" type="number" min="1" inputmode="numeric"></div></div>
 <h3>Logo</h3>
 <div class="logo"><span id="logoBox" class="hint">Kein Logo</span><label class="btn s" style="display:inline-flex;align-items:center;color:var(--ink);margin:0">Logo wählen<input type="file" id="logoIn" accept="image/*,application/pdf,.pdf" class="vh"></label><button class="btn s d hide" id="logoDel">Entfernen</button></div>
 <h3>Briefpapier (optional)</h3>
@@ -269,12 +278,14 @@ const MM=72/25.4;
 let tt;function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('hide'),ms)}
 function sure(btn,fn){if(btn.dataset.sure){fn();return}btn.dataset.sure=1;const o=btn.textContent;btn.textContent='Sicher?';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=o}},3000)}
 
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
 /* ---------- Speicher: Claude-Konto (PC + Handy) oder dieses Gerät ---------- */
-const DEF={firma:'',name:'',str:'',ort:'',tel:'',mail:'',web:'',stnr:'',ustid:'',bank:'',iban:'',bic:'',ku:false,ust:19,ziel:14,prefix:'RE-',einl:'Vielen Dank für Ihren Auftrag. Ich berechne Ihnen folgende Leistungen:',gruss:'Mit freundlichen Grüßen'};
-const S={kopf:{...DEF},next:1,kunden:[],rech:[],logo:'',sig:'',sigAR:.35,bp:'',bpImg:''};
-const DOCS={kopf:()=>({kopf:S.kopf,next:S.next}),kunden:()=>({list:S.kunden}),rech:()=>({list:S.rech}),media:()=>({logo:S.logo,sig:S.sig,sigAR:S.sigAR}),bp:()=>({bp:S.bp,img:S.bpImg})};
+const DEF={firma:'',name:'',str:'',ort:'',tel:'',mail:'',web:'',stnr:'',ustid:'',bank:'',iban:'',bic:'',ku:false,ust:19,ziel:14,prefix:'RE-',prefixA:'AN-',einlA:'Vielen Dank für Ihre Anfrage. Gerne biete ich Ihnen folgende Leistungen an:',einl:'Vielen Dank für Ihren Auftrag. Ich berechne Ihnen folgende Leistungen:',gruss:'Mit freundlichen Grüßen'};
+const S={kopf:{...DEF},next:1,nextA:1,ang:[],kunden:[],rech:[],logo:'',sig:'',sigAR:.35,bp:'',bpImg:''};
+const DOCS={kopf:()=>({kopf:S.kopf,next:S.next,nextA:S.nextA}),ang:()=>({list:S.ang}),kunden:()=>({list:S.kunden}),rech:()=>({list:S.rech}),media:()=>({logo:S.logo,sig:S.sig,sigAR:S.sigAR}),bp:()=>({bp:S.bp,img:S.bpImg})};
 function apply(k,d){d=JSON.parse(JSON.stringify(d||{}));
- if(k==='kopf'){S.kopf={...DEF,...(d.kopf||{})};S.next=Math.max(1,parseInt(d.next)||1)}
+ if(k==='kopf'){S.kopf={...DEF,...(d.kopf||{})};S.next=Math.max(1,parseInt(d.next)||1);S.nextA=Math.max(1,parseInt(d.nextA)||1)}
+ if(k==='ang')S.ang=Array.isArray(d.list)?d.list:[];
  if(k==='kunden')S.kunden=Array.isArray(d.list)?d.list:[];
  if(k==='rech')S.rech=Array.isArray(d.list)?d.list:[];
  if(k==='bp'){S.bp=typeof d.bp==='string'&&/^data:(application\/pdf|image\/)/.test(d.bp)?d.bp:'';S.bpImg=typeof d.img==='string'&&d.img.startsWith('data:image/')?d.img:''}
@@ -294,11 +305,11 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)))
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
 
 /* ---------- Briefkopf ---------- */
-const KF=[['firma','Firma / Name ganz oben'],['name','Inhaber/in'],['str','Straße und Nr.'],['ort','PLZ und Ort'],['tel','Telefon'],['mail','E-Mail'],['web','Webseite'],['stnr','Steuernummer'],['ustid','USt-IdNr. (falls vorhanden)'],['bank','Bank'],['iban','IBAN'],['bic','BIC'],['prefix','Rechnungsnummer beginnt mit'],['ziel','Zahlungsziel in Tagen'],['ust','Standard-Umsatzsteuer in %'],['einl','Einleitungssatz'],['gruss','Grußformel']];
+const KF=[['firma','Firma / Name ganz oben'],['name','Inhaber/in'],['str','Straße und Nr.'],['ort','PLZ und Ort'],['tel','Telefon'],['mail','E-Mail'],['web','Webseite'],['stnr','Steuernummer'],['ustid','USt-IdNr. (falls vorhanden)'],['bank','Bank'],['iban','IBAN'],['bic','BIC'],['prefix','Rechnungsnummer beginnt mit'],['prefixA','Angebotsnummer beginnt mit'],['ziel','Zahlungsziel in Tagen'],['ust','Standard-Umsatzsteuer in %'],['einl','Einleitungssatz Rechnung'],['einlA','Einleitungssatz Angebot'],['gruss','Grußformel']];
 function renderKopf(){
  $('#kopfForm').innerHTML=KF.map(([k,l])=>`<div class="f"><label for="k_${k}">${l}</label><input id="k_${k}" data-k="${k}" ${k==='ziel'||k==='ust'?'inputmode="decimal"':''}></div>`).join('');
  KF.forEach(([k])=>{$('#k_'+k).value=S.kopf[k]??''});
- $('#k_ku').checked=!!S.kopf.ku;$('#k_next').value=S.next;
+ $('#k_ku').checked=!!S.kopf.ku;$('#k_next').value=S.next;$('#k_nextA').value=S.nextA;
  $('#logoBox').innerHTML=S.logo?`<img src="${esc(S.logo)}" alt="Logo">`:'Kein Logo';$('#logoDel').classList.toggle('hide',!S.logo);
  $('#bpBox').innerHTML=S.bpImg?`<img src="${esc(S.bpImg)}" alt="Briefpapier">`:'Keins';$('#bpDel').classList.toggle('hide',!S.bp);
  $('#sigBox').innerHTML=S.sig?`<img class="sigimg" src="${esc(S.sig)}" alt="Unterschrift">`:'Noch keine';$('#sigDel').classList.toggle('hide',!S.sig);
@@ -306,8 +317,9 @@ function renderKopf(){
 $('#kopfForm').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.kopf[k]=(k==='ziel'||k==='ust')?num(e.target.value):e.target.value;afterKopf()});
 $('#kopfForm').addEventListener('change',()=>persist('kopf'));
 $('#k_ku').addEventListener('change',e=>{S.kopf.ku=e.target.checked;persist('kopf');afterKopf()});
+$('#k_nextA').addEventListener('change',e=>{S.nextA=Math.max(1,parseInt(e.target.value)||1);persist('kopf');fillForm()});
 $('#k_next').addEventListener('change',e=>{S.next=Math.max(1,parseInt(e.target.value)||1);persist('kopf');fillForm()});
-function afterKopf(){if(!D.nr)$('#rNr').value=nextNr();ustUI();renderPaper()}
+function afterKopf(){if(!D.nr)$('#rNr').value=nextNr(D.typ);ustUI();renderPaper()}
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
 async function pdfFirstPage(bytes,w){if(!window.pdfjsLib)throw new Error('pdfjs');const js=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;const page=await js.getPage(1);const v1=page.getViewport({scale:1});const vp=page.getViewport({scale:w/v1.width});const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await page.render({canvasContext:x,viewport:vp}).promise;return c}
@@ -349,59 +361,78 @@ $('#kList').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(b.dataset.kr){pickKunde(b.dataset.kr);show('rechnung')}});
 
 /* ---------- Rechnung ---------- */
-const nextNr=()=>`${S.kopf.prefix||''}${new Date().getFullYear()}-${String(S.next).padStart(3,'0')}`;
-const newDraft=()=>({kid:'',k:{name:'',zusatz:'',str:'',ort:'',mail:'',nr:''},nr:'',datum:today(),ldatum:'',ust:S.kopf.ust??19,pos:[{b:'',m:'1',e:'Stk.',p:''}],notiz:'',save:true});
+const nextNr=(t='R')=>t==='A'?`${S.kopf.prefixA||''}${new Date().getFullYear()}-${String(S.nextA).padStart(3,'0')}`:`${S.kopf.prefix||''}${new Date().getFullYear()}-${String(S.next).padStart(3,'0')}`;
+const newDraft=(typ='R')=>({typ,fromA:'',kid:'',k:{name:'',zusatz:'',str:'',ort:'',mail:'',nr:''},nr:'',datum:today(),ldatum:'',ust:S.kopf.ust??19,pos:[{b:'',m:'1',e:'Stk.',p:''}],notiz:'',save:true});
 let D=newDraft();
 function calc(inv){const net=r2((inv.pos||[]).reduce((s,p)=>s+num(p.m)*num(p.p),0));const ku=inv.ku!==undefined?inv.ku:S.kopf.ku;const u=ku?0:num(inv.ust);const tax=r2(net*u/100);return{net,u,tax,gross:r2(net+tax),ku}}
 function ustUI(){$('#ustRow').classList.toggle('hide',!!S.kopf.ku);$('#kuNote').classList.toggle('hide',!S.kopf.ku);$('#kopfHint').classList.toggle('hide',!!(S.kopf.firma||S.kopf.name))}
 function fillForm(){$('#rKunde').value=D.kid;['name','zusatz','str','ort','mail'].forEach(f=>$('#rk_'+f).value=D.k[f]||'');$('#rSave').checked=D.save;$('#rSaveWrap').classList.toggle('hide',!!D.kid);
- $('#rNr').value=D.nr||nextNr();$('#rDatum').value=D.datum;$('#rLdatum').value=D.ldatum;$('#rUst').value=String(D.ust);$('#rNotiz').value=D.notiz;renderPos();ustUI();upd(false)}
+ const A=D.typ==='A';$$('[data-typ]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.typ===D.typ)));$('#fTitle').textContent=A?'Neues Angebot':'Neue Rechnung';$('#ldWrap').classList.toggle('hide',A);$('#lNr').textContent=A?'Angebotsnummer':'Rechnungsnummer';$('#lDat').textContent=A?'Angebotsdatum':'Rechnungsdatum';$('#rCreate').textContent=A?'Angebot erstellen & als PDF speichern':'Rechnung erstellen & als PDF speichern';$('#fromA').classList.toggle('hide',!D.fromA);if(D.fromA){const an=S.ang.find(x=>x.id===D.fromA);$('#fromA').textContent='Aus Angebot '+(an?an.nr:'')}
+ $('#rNr').value=D.nr||nextNr(D.typ);$('#rDatum').value=D.datum;$('#rLdatum').value=D.ldatum;$('#rUst').value=String(D.ust);$('#rNotiz').value=D.notiz;renderPos();ustUI();upd(false)}
 function renderPos(){$('#posList').innerHTML=D.pos.map((p,i)=>`<div class="pos" data-i="${i}"><textarea class="d" rows="1" data-f="b" aria-label="Beschreibung" placeholder="Beschreibung">${esc(p.b)}</textarea><input data-f="m" inputmode="decimal" aria-label="Menge" value="${esc(p.m)}"><input data-f="e" aria-label="Einheit" value="${esc(p.e)}" list="einh"><input data-f="p" inputmode="decimal" aria-label="Einzelpreis" placeholder="0,00" value="${esc(p.p)}"><button class="btn s d" data-del="${i}" aria-label="Position löschen">✕</button></div>`).join('')+'<datalist id="einh"><option>Stk.</option><option>Std.</option><option>Pauschal</option><option>m</option><option>m²</option><option>kg</option><option>Tag</option></datalist>'}
 $('#posList').addEventListener('input',e=>{const r=e.target.closest('.pos'),f=e.target.dataset.f;if(!r||!f)return;D.pos[+r.dataset.i][f]=e.target.value;upd()});
 $('#posList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;D.pos.splice(+b.dataset.del,1);if(!D.pos.length)D.pos.push({b:'',m:'1',e:'Stk.',p:''});renderPos();upd()});
 $('#posAdd').addEventListener('click',()=>{D.pos.push({b:'',m:'1',e:D.pos.at(-1)?.e||'Stk.',p:''});renderPos();$('#posList .pos:last-child textarea').focus();upd()});
 ['name','zusatz','str','ort','mail'].forEach(f=>$('#rk_'+f).addEventListener('input',e=>{D.k[f]=e.target.value;upd()}));
 $('#rSave').addEventListener('change',e=>{D.save=e.target.checked;upd()});
-$('#rNr').addEventListener('input',e=>{D.nr=e.target.value.trim()===nextNr()?'':e.target.value.trim();upd()});
+$('#rNr').addEventListener('input',e=>{D.nr=e.target.value.trim()===nextNr(D.typ)?'':e.target.value.trim();upd()});
 $('#rDatum').addEventListener('input',e=>{D.datum=e.target.value||today();upd()});
 $('#rLdatum').addEventListener('input',e=>{D.ldatum=e.target.value;upd()});
 $('#rUst').addEventListener('change',e=>{D.ust=num(e.target.value);upd()});
 $('#rNotiz').addEventListener('input',e=>{D.notiz=e.target.value;upd()});
 function pickKunde(id){const k=S.kunden.find(x=>x.id===id);D.kid=k?k.id:'';D.k=k?{name:k.name||'',zusatz:k.zusatz||'',str:k.str||'',ort:k.ort||'',mail:k.mail||'',nr:k.nr||''}:{name:'',zusatz:'',str:'',ort:'',mail:'',nr:''};fillForm()}
 $('#rKunde').addEventListener('change',e=>pickKunde(e.target.value));
-$('#rReset').addEventListener('click',e=>sure(e.target,()=>{D=newDraft();fillForm()}));
+$('#rReset').addEventListener('click',e=>sure(e.target,()=>{D=newDraft(D.typ);fillForm()}));
+$$('[data-typ]').forEach(b=>b.addEventListener('click',()=>{if(D.typ===b.dataset.typ)return;D.typ=b.dataset.typ;D.nr='';if(D.typ==='A')D.fromA='';fillForm();lsSet('draft',D)}));
 function upd(save=true){const c=calc(D);$('#totals').innerHTML=c.ku?`<div class="g"><span>Gesamtbetrag</span><span>${eur(c.gross)}</span></div>`:`<div><span>Netto</span><span>${eur(c.net)}</span></div><div><span>zzgl. ${fmtN(c.u)} % USt.</span><span>${eur(c.tax)}</span></div><div class="g"><span>Gesamt</span><span>${eur(c.gross)}</span></div>`;renderPaper();if(save)lsSet('draft',D)}
-function curInv(){return{...D,nr:D.nr||nextNr(),kopf:S.kopf,ku:S.kopf.ku,pos:D.pos.filter(p=>p.b.trim()||num(p.p))}}
+function curInv(){return{...D,nr:D.nr||nextNr(D.typ),kopf:S.kopf,ku:S.kopf.ku,pos:D.pos.filter(p=>p.b.trim()||num(p.p))}}
 
-function renderPaper(){const inv=curInv(),K=inv.kopf,c=calc(inv);
+const dueOf=r=>addDays(r.datum||today(),num((r.kopf||S.kopf).ziel)||14);
+function docText(inv,mahn=0){const K=inv.kopf||S.kopf,c=calc(inv),A=inv.typ==='A';
+ const kn=inv.k&&inv.k.nr?[['Kundennr.',inv.k.nr]]:[];
+ const ku=c.ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.\n':'';
+ const gr=`\n\n${K.gruss||''}\n${K.name||K.firma||''}`;
+ const tot=c.ku?[['Gesamtbetrag',eur(c.gross),1]]:[['Nettobetrag',eur(c.net)],[`zzgl. ${fmtN(c.u)} % USt.`,eur(c.tax)],['Gesamtbetrag',eur(c.gross),1]];
+ const rows=(inv.pos||[]).map(p=>({b:p.b,m:fmtN(num(p.m))+' '+(p.e||''),p:eur(num(p.p)),s:eur(r2(num(p.m)*num(p.p)))}));
+ const kto=K.iban?' auf das unten genannte Konto':'';
+ if(mahn){const until=addDays(today(),7);
+  return{title:mahn===1?'Zahlungserinnerung':(mahn-1)+'. Mahnung',info:[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Datum',deDate(today())],...kn],
+   einl:mahn===1?'Guten Tag,\nsicher ist es Ihrer Aufmerksamkeit entgangen: Die folgende Rechnung ist noch nicht bezahlt.':'Guten Tag,\nleider konnte ich bis heute keinen Zahlungseingang für die folgende Rechnung feststellen, obwohl ich Sie bereits daran erinnert habe.',
+   rows:[{b:`Rechnung ${inv.nr} vom ${deDate(inv.datum)}, fällig seit ${deDate(dueOf(inv))}`,m:'',p:'',s:eur(c.gross)}],tot:[['Offener Betrag',eur(c.gross),1]],
+   foot:`Bitte überweisen Sie den offenen Betrag von ${eur(c.gross)} bis zum ${deDate(until)} unter Angabe der Rechnungsnummer ${inv.nr}${kto}.\n`+(mahn===1?'Falls Sie inzwischen bezahlt haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.':'Sollte die Zahlung bis dahin nicht eingehen, behalte ich mir weitere Schritte vor.')+gr}}
+ if(A){const bis=addDays(inv.datum||today(),30);
+  return{title:'Angebot',info:[['Angebotsnr.',inv.nr],['Angebotsdatum',deDate(inv.datum)],['Gültig bis',deDate(bis)],...kn],einl:K.einlA||DEF.einlA,rows,tot,
+   foot:ku+`Dieses Angebot ist gültig bis zum ${deDate(bis)}. Über Ihren Auftrag freue ich mich.`+(inv.notiz?'\n\n'+inv.notiz:'')+gr}}
+ return{title:'Rechnung',info:[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Leistungsdatum',deDate(inv.ldatum||inv.datum)],...kn],einl:K.einl,rows,tot,
+  foot:ku+`Bitte überweisen Sie den Betrag von ${eur(c.gross)} bis zum ${deDate(dueOf(inv))} unter Angabe der Rechnungsnummer ${inv.nr}${kto}.`+(inv.notiz?'\n\n'+inv.notiz:'')+gr}}
+
+function renderPaper(){const inv=curInv(),K=inv.kopf,X=docText(inv);
  const m=n=>`calc(var(--mm)*${n})`,fs=pt=>`calc(var(--mm)*${(pt*.3528).toFixed(3)})`;
  const a=(l,t,html,st='')=>`<div class="a" style="left:${m(l)};top:${m(t)};${st}">${html}</div>`;
  let h='';const bp=!!S.bpImg;
  if(bp)h+=`<img class="a" alt="" src="${esc(S.bpImg)}" style="left:0;top:0;width:100%;height:100%">`;
  if(S.logo&&!bp)h+=`<img class="a" alt="" src="${esc(S.logo)}" style="right:${m(20)};top:${m(12)};max-width:${m(55)};max-height:${m(24)}">`;
  if(!bp){h+=a(20,16,esc(K.firma||K.name||'Dein Name / Firma'),`font-size:${fs(15)};font-weight:bold;${K.firma||K.name?'':'color:#9aa'}`);
- h+=a(20,23,esc([K.str,K.ort].filter(Boolean).join(' · ')),`font-size:${fs(8.5)}`+';color:#5d6475');
- h+=a(20,44,esc([K.firma||K.name,K.str,K.ort].filter(Boolean).join(' · ')),`font-size:${fs(7)};color:#5d6475;text-decoration:underline`)}
+  h+=a(20,23,esc([K.str,K.ort].filter(Boolean).join(' · ')),`font-size:${fs(8.5)};color:#5d6475`);
+  h+=a(20,44,esc([K.firma||K.name,K.str,K.ort].filter(Boolean).join(' · ')),`font-size:${fs(7)};color:#5d6475;text-decoration:underline`)}
  h+=a(20,49.5,[inv.k.name||'Kundenname',inv.k.zusatz,inv.k.str,inv.k.ort].filter(Boolean).map(esc).join('<br>'),`font-size:${fs(10)};line-height:1.3;${inv.k.name?'':'color:#9aa'}`);
- const info=[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Leistungsdatum',deDate(inv.ldatum||inv.datum)]];if(inv.k.nr)info.push(['Kundennr.',inv.k.nr]);
- h+=`<div class="a" style="left:${m(122)};top:${m(49.5)};width:${m(68)};font-size:${fs(8.5)};line-height:1.55">${info.map(([l,v])=>`<div style="display:flex;justify-content:space-between"><span class="mut">${l}</span><span>${esc(v)}</span></div>`).join('')}</div>`;
- h+=a(20,96,'Rechnung',`font-size:${fs(16)};font-weight:bold`);
- h+=`<div class="a w" style="left:${m(20)};top:${m(105)};width:${m(170)};font-size:${fs(9.5)}">${esc(K.einl)}</div>`;
+ h+=`<div class="a" style="left:${m(122)};top:${m(49.5)};width:${m(68)};font-size:${fs(8.5)};line-height:1.55">${X.info.map(([l,v])=>`<div style="display:flex;justify-content:space-between"><span class="mut">${esc(l)}</span><span>${esc(v)}</span></div>`).join('')}</div>`;
+ h+=a(20,96,esc(X.title),`font-size:${fs(16)};font-weight:bold`);
+ h+=`<div class="a w" style="left:${m(20)};top:${m(104)};width:${m(170)};font-size:${fs(9.5)};white-space:pre-wrap">${esc(X.einl)}</div>`;
  const col=`display:grid;grid-template-columns:${m(10)} ${m(88)} ${m(22)} ${m(25)} ${m(25)};font-size:${fs(8.8)};padding:${m(1.3)} 0`;
+ const rows=X.rows.length?X.rows:[{b:'Beschreibung der Leistung',m:'1 Stk.',p:eur(0),s:eur(0)}];
  let t=`<div style="${col};background:#eef2ff;font-weight:bold"><span style="padding-left:${m(1)}">Pos.</span><span>Beschreibung</span><span class="r">Menge</span><span class="r">Einzelpreis</span><span class="r">Gesamt</span></div>`;
- t+=(inv.pos.length?inv.pos:[{b:'Beschreibung der Leistung',m:'1',e:'Stk.',p:'0'}]).map((p,i)=>`<div style="${col};border-bottom:1px solid #dde2f0"><span style="padding-left:${m(1)}">${i+1}</span><span style="white-space:pre-wrap;padding-right:${m(2)}">${esc(p.b)}</span><span class="r">${esc(fmtN(num(p.m)))} ${esc(p.e)}</span><span class="r">${esc(eur(num(p.p)))}</span><span class="r">${esc(eur(r2(num(p.m)*num(p.p))))}</span></div>`).join('');
- const tl=c.ku?[['Gesamtbetrag',eur(c.gross),1]]:[['Nettobetrag',eur(c.net)],[`zzgl. ${fmtN(c.u)} % USt.`,eur(c.tax)],['Gesamtbetrag',eur(c.gross),1]];
- t+=`<div style="margin:${m(3)} 0 0 auto;width:${m(70)};font-size:${fs(9.2)};line-height:1.6">${tl.map(([l,v,b])=>`<div style="display:flex;justify-content:space-between;${b?'font-weight:bold;border-top:1px solid #16181f;margin-top:2px':''}"><span>${l}</span><span>${esc(v)}</span></div>`).join('')}</div>`;
- const due=addDays(inv.datum||today(),num(K.ziel)||14);
- t+=`<div style="margin-top:${m(6)};font-size:${fs(9)};white-space:pre-wrap;line-height:1.4">${c.ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.\n':''}Bitte überweisen Sie den Betrag bis zum ${deDate(due)} unter Angabe der Rechnungsnummer.${inv.notiz?'\n\n'+esc(inv.notiz):''}\n\n${esc(K.gruss)}\n${esc(K.name||K.firma)}</div>`;
- h+=`<div class="a w" style="left:${m(20)};top:${m(113)};width:${m(170)}">${t}</div>`;
+ t+=rows.map((p,i)=>`<div style="${col};border-bottom:1px solid #dde2f0"><span style="padding-left:${m(1)}">${i+1}</span><span style="white-space:pre-wrap;padding-right:${m(2)}">${esc(p.b)}</span><span class="r">${esc(p.m)}</span><span class="r">${esc(p.p)}</span><span class="r">${esc(p.s)}</span></div>`).join('');
+ t+=`<div style="margin:${m(3)} 0 0 auto;width:${m(70)};font-size:${fs(9.2)};line-height:1.6">${X.tot.map(([l,v,b])=>`<div style="display:flex;justify-content:space-between;${b?'font-weight:bold;border-top:1px solid #16181f;margin-top:2px':''}"><span>${esc(l)}</span><span>${esc(v)}</span></div>`).join('')}</div>`;
+ t+=`<div style="margin-top:${m(6)};font-size:${fs(9)};white-space:pre-wrap;line-height:1.4">${esc(X.foot)}</div>`;
+ h+=`<div class="a w" style="left:${m(20)};top:${m(115)};width:${m(170)}">${t}</div>`;
  const fc=[[K.firma||K.name,K.firma&&K.name?K.name:'',K.str,K.ort],[K.tel&&'Tel. '+K.tel,K.mail,K.web],[K.bank,K.iban&&'IBAN '+K.iban,K.bic&&'BIC '+K.bic,K.stnr&&'St.-Nr. '+K.stnr,K.ustid&&'USt-IdNr. '+K.ustid]];
  if(!bp)h+=`<div style="position:absolute;left:0;right:0;bottom:0;height:${m(30)};background:#fff"></div><div class="a" style="left:${m(20)};right:${m(20)};bottom:${m(8)};border-top:1px solid #d5dbe8;padding-top:${m(2)};display:grid;grid-template-columns:repeat(3,1fr);gap:${m(3)};font-size:${fs(7)};color:#5d6475;line-height:1.35">${fc.map(cl=>`<div>${cl.filter(Boolean).map(esc).join('<br>')}</div>`).join('')}</div>`;
  $('#paper').innerHTML=h}
 
-async function buildInvoice(inv){
- const {PDFDocument,StandardFonts,rgb}=PDFLib;const K=inv.kopf||S.kopf,c=calc(inv);
- const doc=await PDFDocument.create();doc.setTitle('Rechnung '+T(inv.nr));doc.setAuthor(T(K.firma||K.name));
+async function buildInvoice(inv,mahn=0){
+ const {PDFDocument,StandardFonts,rgb}=PDFLib;const K=inv.kopf||S.kopf,Xt=docText(inv,mahn);
+ const doc=await PDFDocument.create();doc.setTitle(T(Xt.title+' '+inv.nr));doc.setAuthor(T(K.firma||K.name));
  const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
  const W=595.28,H=841.89,X=20*MM,R=W-20*MM,ink=rgb(.08,.09,.12),mut=rgb(.36,.39,.46),line=rgb(.84,.86,.92);
  let page,y,bpE=null,bpPdf=false;
@@ -412,54 +443,70 @@ async function buildInvoice(inv){
  const newPage=()=>{page=doc.addPage([W,H]);if(bpE){if(bpPdf)page.drawPage(bpE,{x:0,y:0,width:W,height:H});else page.drawImage(bpE,{x:0,y:0,width:W,height:H});return}const fy=24*MM;page.drawLine({start:{x:X,y:fy+11},end:{x:R,y:fy+11},thickness:.5,color:line});fc.forEach((cl,i)=>cl.forEach((l,j)=>tx(l,X+i*58*MM,fy-j*8.6,{s:7,c:mut})))};
  const cx=[X+1*MM,X+10*MM,X+120*MM,X+145*MM,R];
  const head=()=>{page.drawRectangle({x:X,y:y-5,width:R-X,height:16,color:rgb(.933,.949,1)});tx('Pos.',cx[0],y,{b:1,s:8.5});tx('Beschreibung',cx[1],y,{b:1,s:8.5});tx('Menge',cx[2],y,{b:1,s:8.5,r:1});tx('Einzelpreis',cx[3],y,{b:1,s:8.5,r:1});tx('Gesamt',cx[4],y,{b:1,s:8.5,r:1});y-=19};
- const need=h=>{if(y-h<36*MM){newPage();y=H-22*MM;tx('Rechnung '+inv.nr+' (Fortsetzung)',X,y,{s:9,c:mut});y-=20;return true}return false};
+ const need=h=>{if(y-h<36*MM){newPage();y=H-22*MM;tx(Xt.title+' '+inv.nr+' (Fortsetzung)',X,y,{s:9,c:mut});y-=20;return true}return false};
  newPage();
  if(!bpE){if(S.logo){try{const im=await doc.embedPng(S.logo);const s=Math.min(55*MM/im.width,24*MM/im.height);page.drawImage(im,{x:R-im.width*s,y:H-12*MM-im.height*s,width:im.width*s,height:im.height*s})}catch{}}
- tx(K.firma||K.name,X,H-22*MM,{b:1,s:15});tx([K.str,K.ort].filter(Boolean).join(' · '),X,H-27*MM,{s:8.5,c:mut});
- const ret=[K.firma||K.name,K.str,K.ort].filter(Boolean).join(' · ');tx(ret,X,H-46*MM,{s:7,c:mut});page.drawLine({start:{x:X,y:H-46*MM-1.5},end:{x:X+F.widthOfTextAtSize(T(ret),7),y:H-46*MM-1.5},thickness:.4,color:mut})}
+  tx(K.firma||K.name,X,H-22*MM,{b:1,s:15});tx([K.str,K.ort].filter(Boolean).join(' · '),X,H-27*MM,{s:8.5,c:mut});
+  const ret=[K.firma||K.name,K.str,K.ort].filter(Boolean).join(' · ');tx(ret,X,H-46*MM,{s:7,c:mut});page.drawLine({start:{x:X,y:H-46*MM-1.5},end:{x:X+F.widthOfTextAtSize(T(ret),7),y:H-46*MM-1.5},thickness:.4,color:mut})}
  [inv.k.name,inv.k.zusatz,inv.k.str,inv.k.ort].filter(Boolean).forEach((l,i)=>tx(l,X,H-54*MM-i*13,{s:10}));
- const info=[['Rechnungsnr.',inv.nr],['Rechnungsdatum',deDate(inv.datum)],['Leistungsdatum',deDate(inv.ldatum||inv.datum)]];if(inv.k.nr)info.push(['Kundennr.',inv.k.nr]);
- info.forEach(([l,v],i)=>{tx(l,X+102*MM,H-54*MM-i*12.5,{s:8.5,c:mut});tx(v,R,H-54*MM-i*12.5,{s:8.5,r:1})});
- tx('Rechnung',X,H-102*MM,{b:1,s:16});y=H-110*MM;
- for(const l of wrap(K.einl,F,9.5,R-X)){tx(l,X,y);y-=13}
+ Xt.info.forEach(([l,v],i)=>{tx(l,X+102*MM,H-54*MM-i*12.5,{s:8.5,c:mut});tx(v,R,H-54*MM-i*12.5,{s:8.5,r:1})});
+ tx(Xt.title,X,H-102*MM,{b:1,s:16});y=H-110*MM;
+ for(const l of wrap(Xt.einl,F,9.5,R-X)){tx(l,X,y);y-=13}
  y-=8;head();
- inv.pos.forEach((p,i)=>{const ls=wrap(p.b,F,9,108*MM);const h=ls.length*11.5+7;if(need(h))head();
-  tx(String(i+1),cx[0],y,{s:9});ls.forEach((l,j)=>tx(l,cx[1],y-j*11.5,{s:9}));tx(fmtN(num(p.m))+' '+(p.e||''),cx[2],y,{s:9,r:1});tx(eur(num(p.p)),cx[3],y,{s:9,r:1});tx(eur(r2(num(p.m)*num(p.p))),cx[4],y,{s:9,r:1});
+ Xt.rows.forEach((p,i)=>{const ls=wrap(p.b,F,9,108*MM);const h=ls.length*11.5+7;if(need(h))head();
+  tx(String(i+1),cx[0],y,{s:9});ls.forEach((l,j)=>tx(l,cx[1],y-j*11.5,{s:9}));tx(p.m,cx[2],y,{s:9,r:1});tx(p.p,cx[3],y,{s:9,r:1});tx(p.s,cx[4],y,{s:9,r:1});
   y-=h;page.drawLine({start:{x:X,y:y+8},end:{x:R,y:y+8},thickness:.4,color:line})});
- const tl=c.ku?[['Gesamtbetrag',eur(c.gross),1]]:[['Nettobetrag',eur(c.net)],['zzgl. '+fmtN(c.u)+' % USt.',eur(c.tax)],['Gesamtbetrag',eur(c.gross),1]];
- need(tl.length*15+10);y-=6;
- tl.forEach(([l,v,b])=>{if(b){page.drawLine({start:{x:R-70*MM,y:y+11},end:{x:R,y:y+11},thickness:.8,color:ink})}tx(l,R-70*MM,y,{s:9.5,b});tx(v,R,y,{s:9.5,b,r:1});y-=15});
- const due=addDays(inv.datum||today(),num(K.ziel)||14);
- let foot=(c.ku?'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.\n':'')+`Bitte überweisen Sie den Betrag von ${eur(c.gross)} bis zum ${deDate(due)} unter Angabe der Rechnungsnummer ${inv.nr}${K.iban?' auf das unten genannte Konto':''}.`+(inv.notiz?'\n\n'+inv.notiz:'')+`\n\n${K.gruss}\n${K.name||K.firma}`;
- const fl=wrap(foot,F,9,R-X);y-=14;need(Math.min(fl.length*12.5,120));
- for(const l of fl){if(need(12.5));tx(l,X,y,{s:9});y-=12.5}
+ need(Xt.tot.length*15+10);y-=6;
+ Xt.tot.forEach(([l,v,b])=>{if(b){page.drawLine({start:{x:R-70*MM,y:y+11},end:{x:R,y:y+11},thickness:.8,color:ink})}tx(l,R-70*MM,y,{s:9.5,b});tx(v,R,y,{s:9.5,b,r:1});y-=15});
+ const fl=wrap(Xt.foot,F,9,R-X);y-=14;need(Math.min(fl.length*12.5,120));
+ for(const l of fl){need(12.5);tx(l,X,y,{s:9});y-=12.5}
  const pages=doc.getPages();if(pages.length>1)pages.forEach((p,i)=>{const t=`Seite ${i+1} von ${pages.length}`;p.drawText(t,{x:R-F.widthOfTextAtSize(t,7.5),y:30*MM,size:7.5,font:F,color:mut})});
  return doc.save()}
 
-$('#rCreate').addEventListener('click',async e=>{const btn=e.currentTarget;const inv=curInv();
+$('#rCreate').addEventListener('click',async e=>{const btn=e.currentTarget;const inv=curInv(),A=D.typ==='A',word=A?'Angebot':'Rechnung';
  if(!inv.k.name.trim()){toast('Bitte einen Kundennamen eintragen');$('#rk_name').focus();return}
  if(!inv.pos.length){toast('Bitte mindestens eine Position eintragen');return}
- if(S.rech.some(r=>r.nr===inv.nr)){toast('Die Rechnungsnummer '+inv.nr+' gibt es schon');$('#rNr').focus();return}
+ if((A?S.ang:S.rech).some(r=>r.nr===inv.nr)){toast('Die Nummer '+inv.nr+' gibt es schon');$('#rNr').focus();return}
  btn.disabled=true;
  try{
   if(!D.kid&&D.save){const k={id:'k'+Date.now().toString(36),...inv.k,nr:inv.k.nr||nextKNr()};S.kunden.push(k);inv.kid=k.id;inv.k={...inv.k,nr:k.nr};persist('kunden')}
   else if(D.kid){const k=S.kunden.find(x=>x.id===D.kid);if(k){const ch=['name','zusatz','str','ort','mail'].some(f=>(k[f]||'')!==(inv.k[f]||''));if(ch){Object.assign(k,{name:inv.k.name,zusatz:inv.k.zusatz,str:inv.k.str,ort:inv.k.ort,mail:inv.k.mail});persist('kunden')}}}
-  const rec={id:'r'+Date.now().toString(36),kid:inv.kid,k:inv.k,nr:inv.nr,datum:inv.datum,ldatum:inv.ldatum,ust:inv.ust,ku:!!inv.ku,pos:inv.pos,notiz:inv.notiz,kopf:{...S.kopf},created:Date.now()};
+  const rec={id:(A?'a':'r')+Date.now().toString(36),typ:A?'A':'R',kid:inv.kid,k:inv.k,nr:inv.nr,datum:inv.datum,ldatum:A?'':inv.ldatum,ust:inv.ust,ku:!!inv.ku,pos:inv.pos,notiz:inv.notiz,kopf:{...S.kopf},created:Date.now()};
+  if(A)rec.st='offen';else Object.assign(rec,{paid:false,paidAt:'',mahn:0,mahnAt:''});
   const bytes=await buildInvoice(rec);
-  S.rech.unshift(rec);if(S.rech.length>400)S.rech.length=400;persist('rech');
-  if(!D.nr){S.next++;persist('kopf')}
-  D=newDraft();lsSet('draft',D);renderKunden();fillForm();renderArch();
-  toast('Rechnung '+rec.nr+' gespeichert');
-  await saveFile('Rechnung '+rec.nr+'.pdf',bytes);
+  const list=A?S.ang:S.rech;list.unshift(rec);if(list.length>400)list.length=400;persist(A?'ang':'rech');
+  if(!A&&D.fromA){const an=S.ang.find(x=>x.id===D.fromA);if(an){an.st='rechnung';an.rnr=rec.nr;persist('ang')}}
+  if(!D.nr){if(A)S.nextA++;else S.next++;persist('kopf')}
+  D=newDraft(A?'A':'R');lsSet('draft',D);renderKunden();fillForm();renderArch();
+  toast(word+' '+rec.nr+' gespeichert');
+  await saveFile(word+' '+rec.nr+'.pdf',bytes);
  }catch(err){console.error(err);toast('PDF konnte nicht erstellt werden')}
  btn.disabled=false});
 
-function renderArch(){$('#arch').innerHTML=S.rech.length?`<table class="stack"><thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="r">Betrag</th><th></th></tr></thead><tbody>${S.rech.map(r=>`<tr><td>${esc(r.nr)}</td><td>${esc(deDate(r.datum))}</td><td>${esc(r.k.name)}</td><td class="r">${esc(eur(calc(r).gross))}</td><td><button class="btn s" data-ap="${esc(r.id)}">PDF</button><button class="btn s" data-ae="${esc(r.id)}">Im PDF-Editor</button><button class="btn s" data-av="${esc(r.id)}">Als Vorlage</button><button class="btn s d" data-ad="${esc(r.id)}">Löschen</button></td></tr>`).join('')}</tbody></table>`:'<p class="hint">Noch keine Rechnungen. Jede erstellte Rechnung landet hier und kann jederzeit wieder als PDF geladen werden.</p>'}
-$('#arch').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.ap||b.dataset.ae||b.dataset.av||b.dataset.ad;const r=S.rech.find(x=>x.id===id);if(!r)return;
- if(b.dataset.ap){try{await saveFile('Rechnung '+r.nr+'.pdf',await buildInvoice(r))}catch{toast('PDF konnte nicht erstellt werden')}}
- if(b.dataset.ae){try{await addBytes(await buildInvoice(r),'Rechnung '+r.nr+'.pdf');$('#pdfName').value='Rechnung '+r.nr+'.pdf';show('pdf')}catch{toast('Konnte nicht geöffnet werden')}}
- if(b.dataset.av){D={...newDraft(),kid:S.kunden.some(k=>k.id===r.kid)?r.kid:'',k:{...r.k},ust:r.ust,pos:JSON.parse(JSON.stringify(r.pos)),notiz:r.notiz||''};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Als Vorlage übernommen – neue Nummer und heutiges Datum')}
- if(b.dataset.ad)sure(b,()=>{S.rech=S.rech.filter(x=>x.id!==id);persist('rech');renderArch();renderKunden()})});
+function stOf(r){if(r.paid)return['ok','Bezahlt'+(r.paidAt?' am '+deDate(r.paidAt):'')];const due=dueOf(r);const mm=r.mahn?' · '+(r.mahn===1?'erinnert':(r.mahn-1)+'. Mahnung')+(r.mahnAt?' am '+deDate(r.mahnAt):''):'';
+ return today()>due?['bad','Überfällig seit '+deDate(due)+mm]:['op','Offen bis '+deDate(due)+mm]}
+const TH='<thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="r">Betrag</th><th>Status</th><th></th></tr></thead>';
+function renderArch(){const f=$('#archF').value,td=today();const open=S.rech.filter(r=>!r.paid),over=open.filter(r=>td>dueOf(r));
+ $('#archSum').innerHTML=S.rech.length?`<b>${esc(eur(open.reduce((s,r)=>s+calc(r).gross,0)))}</b> offen in ${open.length} Rechnung${open.length===1?'':'en'}${over.length?` · <span class="st bad">${over.length} überfällig</span>`:''}`:'';
+ const list=S.rech.filter(r=>f==='all'||(f==='paid'&&r.paid)||(f==='open'&&!r.paid)||(f==='over'&&!r.paid&&td>dueOf(r)));
+ $('#arch').innerHTML=!S.rech.length?'<p class="hint">Noch keine Rechnungen. Jede erstellte Rechnung landet hier – mit Status offen oder bezahlt.</p>':!list.length?'<p class="hint">Keine Rechnungen in dieser Ansicht.</p>':
+  `<table class="stack">${TH}<tbody>${list.map(r=>{const[c,t]=stOf(r),nm=(r.mahn||0)+1,id=esc(r.id);return`<tr><td>${esc(r.nr)}</td><td>${esc(deDate(r.datum))}</td><td>${esc(r.k.name)}</td><td class="r">${esc(eur(calc(r).gross))}</td><td><span class="st ${c}">${esc(t)}</span></td><td><button class="btn s ${r.paid?'':'p'}" data-ab="${id}">${r.paid?'Doch offen':'Bezahlt'}</button>${r.paid?'':`<button class="btn s" data-am="${id}">${nm===1?'Zahlungserinnerung':(nm-1)+'. Mahnung'}</button>`}<button class="btn s" data-ap="${id}">PDF</button><button class="btn s" data-ae="${id}">Im PDF-Editor</button><button class="btn s" data-av="${id}">Als Vorlage</button><button class="btn s d" data-ad="${id}">Löschen</button></td></tr>`}).join('')}</tbody></table>`;
+ $('#angList').innerHTML=!S.ang.length?'<p class="hint">Noch keine Angebote. Oben auf „Angebot“ umschalten, um eins zu schreiben.</p>':
+  `<table class="stack">${TH}<tbody>${S.ang.map(a=>{const bis=addDays(a.datum,30),id=esc(a.id);const[c,t]=a.st==='rechnung'?['ok','Wurde Rechnung '+(a.rnr||'')]:a.st==='abgelehnt'?['bad','Abgelehnt']:td>bis?['op','Abgelaufen']:['op','Offen bis '+deDate(bis)];
+   return`<tr><td>${esc(a.nr)}</td><td>${esc(deDate(a.datum))}</td><td>${esc(a.k.name)}</td><td class="r">${esc(eur(calc(a).gross))}</td><td><span class="st ${c}">${esc(t)}</span></td><td>${a.st==='rechnung'?'':`<button class="btn s p" data-gr="${id}">Zur Rechnung machen</button>`}<button class="btn s" data-gp="${id}">PDF</button>${a.st==='rechnung'?'':`<button class="btn s" data-gx="${id}">${a.st==='abgelehnt'?'Wieder offen':'Abgelehnt'}</button>`}<button class="btn s d" data-gd="${id}">Löschen</button></td></tr>`}).join('')}</tbody></table>`}
+$('#archF').addEventListener('change',renderArch);
+$('#arch').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.ab||d.am||d.ap||d.ae||d.av||d.ad;const r=S.rech.find(x=>x.id===id);if(!r)return;
+ if(d.ab){r.paid=!r.paid;r.paidAt=r.paid?today():'';persist('rech');renderArch();renderKunden();toast(r.paid?'Als bezahlt markiert':'Wieder offen')}
+ if(d.am){const n=(r.mahn||0)+1;try{const bytes=await buildInvoice(r,n);r.mahn=n;r.mahnAt=today();persist('rech');renderArch();await saveFile((n===1?'Zahlungserinnerung':(n-1)+'. Mahnung')+' '+r.nr+'.pdf',bytes)}catch(err){console.error(err);toast('PDF konnte nicht erstellt werden')}}
+ if(d.ap){try{await saveFile('Rechnung '+r.nr+'.pdf',await buildInvoice(r))}catch{toast('PDF konnte nicht erstellt werden')}}
+ if(d.ae){try{await addBytes(await buildInvoice(r),'Rechnung '+r.nr+'.pdf');$('#pdfName').value='Rechnung '+r.nr+'.pdf';show('pdf')}catch{toast('Konnte nicht geöffnet werden')}}
+ if(d.av){D={...newDraft('R'),kid:S.kunden.some(k=>k.id===r.kid)?r.kid:'',k:{...r.k},ust:r.ust,pos:JSON.parse(JSON.stringify(r.pos)),notiz:r.notiz||''};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Als Vorlage übernommen – neue Nummer und heutiges Datum')}
+ if(d.ad)sure(b,()=>{S.rech=S.rech.filter(x=>x.id!==id);persist('rech');renderArch();renderKunden()})});
+$('#angList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.gr||d.gp||d.gx||d.gd;const a=S.ang.find(x=>x.id===id);if(!a)return;
+ if(d.gr){D={...newDraft('R'),kid:S.kunden.some(k=>k.id===a.kid)?a.kid:'',k:{...a.k},ust:a.ust,pos:JSON.parse(JSON.stringify(a.pos)),notiz:a.notiz||'',fromA:a.id};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Angebot '+a.nr+' übernommen – jetzt Rechnung erstellen')}
+ if(d.gp){try{await saveFile('Angebot '+a.nr+'.pdf',await buildInvoice(a))}catch{toast('PDF konnte nicht erstellt werden')}}
+ if(d.gx){a.st=a.st==='abgelehnt'?'offen':'abgelehnt';persist('ang');renderArch()}
+ if(d.gd)sure(b,()=>{S.ang=S.ang.filter(x=>x.id!==id);persist('ang');renderArch()})});
 
 /* ---------- Dateien speichern ---------- */
 async function saveFile(name,data,type='application/pdf'){name=name.replace(/[^\p{L}\p{N} ._-]/gu,'-');const blob=new Blob([data],{type});

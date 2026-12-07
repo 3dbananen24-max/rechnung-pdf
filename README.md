@@ -6,6 +6,8 @@ Programm für PC und Handy: Rechnungen schreiben, Kunden speichern, PDFs bearbei
 
 - **Briefkopf:** einmal eintragen (oder Logo bzw. fertiges Briefpapier als Bild/PDF hochladen), er wird gemerkt.
 - **Rechnung:** Kunde wählen, Positionen eintragen, PDF wird erstellt. Fortlaufende Nummern, USt. oder Kleinunternehmer (§ 19 UStG).
+- **Angebote:** schreiben und mit einem Klick zur Rechnung machen.
+- **Offen/Bezahlt:** Übersicht über offene, überfällige und bezahlte Rechnungen, mit Zahlungserinnerung und Mahnung als PDF.
 - **Kunden:** werden automatisch gespeichert.
 - **PDF bearbeiten:** PDFs und Fotos zusammenfügen, Seiten drehen, verschieben, löschen, Text und Unterschrift einsetzen.
 
