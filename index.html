@@ -81,7 +81,7 @@ td .btn{margin:2px}
 table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
 </style>
 <section class="view" id="v-rechnung">
-<div class="banner hide" id="kopfHint">Trag einmal unter <button class="link" data-go="kopf">Einstellungen</button> deinen Briefkopf ein – er wird gemerkt und steht dann auf jeder Rechnung.</div>
+<div class="banner hide" id="kopfHint"><b>Los geht’s:</b> Hast du schon eine Rechnungsvorlage als PDF? <label class="btn s p" style="display:inline-flex;align-items:center;color:#fff;margin:6px 0">Vorlage einlesen<input type="file" id="impIn2" accept="application/pdf,.pdf" class="vh"></label><br>Name, Adresse, Logo, Bankdaten und Aussehen werden daraus übernommen. Oder unter <button class="link" data-go="kopf">Einstellungen</button> von Hand eintragen.</div>
 <div class="two">
 <div>
 <div class="seg" role="group" aria-label="Art"><button data-typ="R" aria-pressed="true">Rechnung</button><button data-typ="A" aria-pressed="false">Angebot</button><button data-typ="G" aria-pressed="false">Gutschrift</button></div>
@@ -139,6 +139,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <section class="view hide" id="v-kopf">
 <h2>Einstellungen &amp; Briefkopf</h2>
 <p class="hint" style="margin-top:-6px">Wird einmal eingetragen und dann gemerkt – Änderungen speichern sich sofort.</p>
+<div class="banner"><b>Schnellstart:</b> Deine fertige Rechnungsvorlage (PDF) einlesen – Name, Adresse, Logo, Bankdaten und Aussehen werden übernommen. <label class="btn s p" style="display:inline-flex;align-items:center;color:#fff;margin:6px 0">Vorlage einlesen<input type="file" id="impIn" accept="application/pdf,.pdf" class="vh"></label><p class="hint hide" id="impRes" style="margin:6px 0 0;color:var(--ink)"></p></div>
 <div class="row" style="max-width:520px"><div><label for="k_design">Aussehen der Rechnungen</label><select id="k_design"><option value="klassisch">Klassisch</option><option value="modern">Modern blau (Tabelle mit Farbbalken)</option></select></div></div>
 <div class="kgrid" id="kopfForm"></div>
 <div class="f" style="max-width:760px"><label for="k_mailText">E-Mail-Text ({art}, {nr} und {name} werden automatisch ersetzt)</label><textarea id="k_mailText" rows="5"></textarea></div>
@@ -2969,6 +2970,40 @@ async function sendMail(r,bytes,word){const name=word+' '+r.nr+'.pdf',to=(r.k&&r
  const a=document.createElement('a');a.href='mailto:'+to+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
  toast('PDF gespeichert – im E-Mail-Programm bitte als Anhang hinzufügen.'+(to?'':' Beim Kunden ist keine E-Mail-Adresse hinterlegt.'),7000)}
 async function sendOrSave(r,bytes,word){if(r.k&&r.k.mail)return sendMail(r,bytes,word);return saveFile(word+' '+r.nr+'.pdf',bytes)}
+
+/* ---------- Briefkopf aus PDF-Vorlage einlesen ---------- */
+async function importKopf(f){if(!window.pdfjsLib){toast('PDF-Werkzeug lädt noch – bitte gleich nochmal');return}
+ try{const bytes=new Uint8Array(await f.arrayBuffer());const js=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false}).promise;const page=await js.getPage(1);
+  const vp=page.getViewport({scale:3});const cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+  await page.render({canvasContext:cx,viewport:vp}).promise;const PH_=page.getViewport({scale:1}).height,PW_=page.getViewport({scale:1}).width;
+  const bold=id=>{try{const co=page.commonObjs;if(co.has(id)){const ff=co.get(id);return!!(ff&&(ff.bold||/bold|black|heavy/i.test(ff.name||'')))}}catch{}return false};
+  const tc=await page.getTextContent();const its=tc.items.filter(i=>(i.str||'').trim()).map(i=>{const t=i.transform;return{s:i.str,x:t[4],top:PH_-t[5],w:i.width,z:Math.hypot(t[2],t[3]),b:bold(i.fontName)}}).sort((a,b)=>a.top-b.top||a.x-b.x);
+  const lines=[];for(const i of its){const l=lines.find(l=>Math.abs(l.top-i.top)<i.z*.4);if(l){l.items.push(i);l.z=Math.max(l.z,i.z);l.b=l.b||i.b}else lines.push({top:i.top,z:i.z,b:i.b,items:[i]})}
+  for(const l of lines){l.items.sort((a,b)=>a.x-b.x);let t='',end=null;for(const i of l.items){if(end!==null&&i.x-end>i.z*.15&&!t.endsWith(' '))t+=' ';t+=i.s;end=i.x+i.w}l.t=t.replace(/\s+/g,' ').trim();l.x=l.items[0].x}
+  const K={};const head=lines.filter(l=>l.top<PH_*.2&&l.x<PW_*.5&&!/\[/.test(l.t));
+  if(head.length){const f0=head.reduce((a,b)=>b.z>a.z?b:a);K.firma=f0.t;let rest=head.filter(l=>l!==f0&&l.top>f0.top);
+   if(rest[0]&&rest[0].b&&!/\d{5}/.test(rest[0].t)){K.slogan=rest[0].t;rest=rest.slice(1)}
+   for(const l of rest){if(/\d{5}/.test(l.t)){const parts=l.t.split(/\s*[·|•,]\s*/);const o=parts.find(p=>/\d{5}/.test(p));K.ort=o;const st=parts.filter(p=>p!==o).join(', ');if(st)K.str=st}
+    else if(/\d/.test(l.t)&&!K.str)K.str=l.t;else if(!K.name)K.name=l.t}}
+  const foot=lines.filter(l=>l.top>PH_*.85).map(l=>l.t).join(' · ').split(/\s*[·|•]\s*/).map(x=>x.trim()).filter(Boolean);
+  for(const tk of foot){let m;if(m=tk.match(/^IBAN:?\s*(.+)$/i))K.iban=m[1];else if(m=tk.match(/^BIC:?\s*(.+)$/i))K.bic=m[1];else if(m=tk.match(/^(Steuernummer|St\.?-?Nr\.?):?\s*(.+)$/i))K.stnr=m[2];else if(m=tk.match(/^USt-?IdNr\.?:?\s*(.+)$/i))K.ustid=m[1];
+   else if(m=tk.match(/^(Tel\.?|Telefon|Fon|Mobil):?\s*(.+)$/i))K.tel=m[2];else if(/@/.test(tk))K.mail=tk;else if(/^(www\.|https?:)/i.test(tk))K.web=tk;else if(/bank|sparkasse|kasse|postbank|commerz|deutsche|n26|ing\b/i.test(tk))K.bank=tk;else if(!K.name&&/^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ]/.test(tk))K.name=tk}
+  const all=lines.map(l=>l.t).join('\n');if(/§\s*19|Kleinunternehmer/i.test(all))K.ku=true;
+  const g=lines.find(l=>/^(Vielen Dank|Mit freundlichen|Beste Grüße|Herzliche Grüße)/i.test(l.t));if(g)K.gruss=g.t;
+  const th=lines.find(l=>/Menge/i.test(l.t)&&l.items.length>1);if(th&&!/menge/i.test(th.items[0].s))K.spalte=th.items[0].s.trim();
+  const au=lines.find(l=>/^Auftrag\b/i.test(l.t));if(au)K.auftragLabel='Auftrag';
+  // Logo: farbige Fläche oben rechts
+  const px=cx.getImageData(0,0,cv.width,Math.round(cv.height*.22)).data,Wc=cv.width,x0=Math.round(Wc*.55);let a=1e9,b=1e9,c=-1,d=-1;
+  for(let y=0;y<Math.round(cv.height*.22);y+=2)for(let x=x0;x<Wc;x+=2){const i=(y*Wc+x)*4;if(765-px[i]-px[i+1]-px[i+2]>60){if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}}
+  let logo=false;if(c-a>40&&d-b>40){const o=document.createElement('canvas');o.width=c-a+8;o.height=d-b+8;o.getContext('2d').drawImage(cv,a-4,b-4,o.width,o.height,0,0,o.width,o.height);
+   const s=Math.min(1,600/o.width,300/o.height),z=document.createElement('canvas');z.width=Math.round(o.width*s);z.height=Math.round(o.height*s);z.getContext('2d').drawImage(o,0,0,z.width,z.height);S.logo=z.toDataURL('image/png');logo=true}
+  const keys=Object.keys(K);if(!keys.length&&!logo){toast('In dieser PDF wurde kein lesbarer Text gefunden – bitte Briefkopf von Hand eintragen.',6000);return}
+  Object.assign(S.kopf,K,{design:'modern'});persist('kopf');if(logo)persist('media');renderAll();show('kopf');
+  const n={firma:'Name',slogan:'Untertitel',name:'Inhaber',str:'Straße',ort:'Ort',iban:'IBAN',bic:'BIC',bank:'Bank',stnr:'Steuernummer',ustid:'USt-IdNr.',tel:'Telefon',mail:'E-Mail',web:'Webseite',ku:'Kleinunternehmer'};
+  $('#impRes').textContent='Übernommen: '+[...keys.filter(k=>n[k]).map(k=>n[k]),...(logo?['Logo']:[]),'Design „Modern blau“'].join(', ')+'. Bitte unten kurz prüfen.';$('#impRes').classList.remove('hide');
+  toast('Vorlage eingelesen – bitte kurz prüfen',5000)}
+ catch(err){console.error(err);toast('Die PDF konnte nicht gelesen werden')}}
+['#impIn','#impIn2'].forEach(s=>$(s).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importKopf(f)}));
 
 /* ---------- Design „Modern blau“ ---------- */
 const MD={pri:'#124975',ink:'#20374A',rule:'#4F81BD',band:'#19496D',r1:'#EEF4F7',r2:'#F7F9FA'};
