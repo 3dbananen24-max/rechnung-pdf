@@ -19,6 +19,21 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.OutputStream;
+import java.util.EnumSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import android.content.SharedPreferences;
+import org.json.JSONObject;
+import com.hierynomus.msdtyp.AccessMask;
+import com.hierynomus.mssmb2.SMB2CreateDisposition;
+import com.hierynomus.mssmb2.SMB2ShareAccess;
+import com.hierynomus.smbj.SMBClient;
+import com.hierynomus.smbj.SmbConfig;
+import com.hierynomus.smbj.auth.AuthenticationContext;
+import com.hierynomus.smbj.connection.Connection;
+import com.hierynomus.smbj.session.Session;
+import com.hierynomus.smbj.share.DiskShare;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -122,6 +137,47 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    interface ShareJob { void run(DiskShare share, String base) throws Exception; }
+
+    private SharedPreferences nasPrefs() { return getSharedPreferences("nas", MODE_PRIVATE); }
+
+    private void nasCallback(String id, boolean ok, String msg) {
+        final String js = "window.__nasDone&&window.__nasDone(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(msg == null ? "" : msg) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private static String errText(Exception e) {
+        String m = e.getMessage();
+        return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
+    }
+
+    private void mkdirs(DiskShare sh, String dir) {
+        String cur = "";
+        for (String part : dir.split("\\\\")) {
+            if (part.isEmpty()) continue;
+            cur = cur.isEmpty() ? part : cur + "\\" + part;
+            if (!sh.folderExists(cur)) sh.mkdir(cur);
+        }
+    }
+
+    private void smb(ShareJob job) throws Exception {
+        SharedPreferences p = nasPrefs();
+        String host = p.getString("host", ""), shareName = p.getString("share", ""), user = p.getString("user", ""), pass = p.getString("pass", ""), dir = p.getString("dir", "");
+        if (host.isEmpty() || shareName.isEmpty()) throw new Exception("NAS nicht eingerichtet");
+        SmbConfig cfg = SmbConfig.builder().withTimeout(20, TimeUnit.SECONDS).withSoTimeout(30, TimeUnit.SECONDS).build();
+        try (SMBClient client = new SMBClient(cfg); Connection c = client.connect(host)) {
+            AuthenticationContext ac = user.isEmpty() ? AuthenticationContext.guest() : new AuthenticationContext(user, pass.toCharArray(), "");
+            Session s = c.authenticate(ac);
+            try (DiskShare sh = (DiskShare) s.connectShare(shareName)) {
+                String base = dir.replace('/', '\\').replaceAll("^\\\\+|\\\\+$", "");
+                if (!base.isEmpty()) mkdirs(sh, base);
+                job.run(sh, base);
+            }
+        }
+    }
+
     private Uri write(String name, String b64, String mime) throws Exception {
         byte[] d = Base64.decode(b64, Base64.DEFAULT);
         ContentValues cv = new ContentValues();
@@ -175,6 +231,63 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return String.valueOf(e.getMessage());
             }
+        }
+
+        @JavascriptInterface
+        public String nasGet() {
+            try {
+                SharedPreferences p = nasPrefs();
+                JSONObject o = new JSONObject();
+                o.put("host", p.getString("host", ""));
+                o.put("share", p.getString("share", ""));
+                o.put("dir", p.getString("dir", ""));
+                o.put("user", p.getString("user", ""));
+                o.put("hasPass", !p.getString("pass", "").isEmpty());
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void nasSet(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                SharedPreferences.Editor ed = nasPrefs().edit();
+                ed.putString("host", o.optString("host", "").trim());
+                ed.putString("share", o.optString("share", "").trim());
+                ed.putString("dir", o.optString("dir", "").trim());
+                ed.putString("user", o.optString("user", "").trim());
+                String pw = o.optString("pass", "");
+                if (!pw.isEmpty()) ed.putString("pass", pw);
+                ed.apply();
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void nasTest(String id) {
+            io.execute(() -> {
+                try {
+                    smb((sh, base) -> sh.list(base));
+                    nasCallback(id, true, "");
+                } catch (Exception e) { nasCallback(id, false, errText(e)); }
+            });
+        }
+
+        @JavascriptInterface
+        public void nasPut(String id, String path, String b64) {
+            io.execute(() -> {
+                try {
+                    final byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                    smb((sh, base) -> {
+                        String rel = path.replace('/', '\\');
+                        String full = base.isEmpty() ? rel : base + "\\" + rel;
+                        int cut = full.lastIndexOf('\\');
+                        if (cut > 0) mkdirs(sh, full.substring(0, cut));
+                        com.hierynomus.smbj.share.File f = sh.openFile(full, EnumSet.of(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null);
+                        try (OutputStream os = f.getOutputStream()) { os.write(data); } finally { f.close(); }
+                    });
+                    nasCallback(id, true, "");
+                } catch (Exception e) { nasCallback(id, false, errText(e)); }
+            });
         }
 
         @JavascriptInterface

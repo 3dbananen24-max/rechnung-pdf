@@ -44,9 +44,10 @@ html.locked header,html.locked main{visibility:hidden}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
 main{padding:clamp(18px,3vw,34px) max(4vw,16px) 70px;max-width:1300px;margin:0 auto}
 .banner{background:var(--pale);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:18px}
+.tap{cursor:pointer;text-decoration:underline}
 .link{background:none;border:0;padding:0;color:var(--bt);text-decoration:underline;cursor:pointer;font-weight:600}
 </style>
-<header class="top"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h1>Rechnung &amp; PDF</h1><button class="btn s" id="lockNow" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">Sperren</button></div><div class="sub" id="sync">Wird geladen …</div>
+<header class="top"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h1>Rechnung &amp; PDF</h1><button class="btn s" id="lockNow" style="background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff">Sperren</button></div><div class="sub" id="sync">Wird geladen …</div><div class="sub hide" id="nasMini"></div>
 <nav class="tabs" role="tablist">
 <button role="tab" data-v="rechnung" aria-selected="true">Rechnung</button>
 <button role="tab" data-v="kunden" aria-selected="false">Kunden</button>
@@ -162,6 +163,14 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <p class="hint">Fragt beim Öffnen eine PIN ab – in der Android-App auch per Fingerabdruck. Schützt vor neugierigen Blicken.</p>
 <div class="row" style="max-width:620px"><div><label for="pinNew">Neue PIN (4–12 Ziffern)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password"></div><button class="btn s" id="pinSet">PIN festlegen</button><button class="btn s d hide" id="pinDel">Sperre aufheben</button></div>
 <p class="hint" id="pinState"></p>
+<h3>Sicherung auf NAS</h3>
+<p class="hint">Jede erstellte Rechnung, jedes Angebot, jede Mahnung, jeder Beleg und täglich eine Datensicherung werden zusätzlich auf der NAS abgelegt – geordnet nach Art und Jahr. Ist die NAS gerade nicht erreichbar (z. B. VPN aus), merkt sich das Programm die Dateien und schickt sie später.</p>
+<div id="nasPc" class="hide"><div class="logo"><span id="nasDirName" class="hint">Kein Ordner gewählt</span><button class="btn s p" id="nasPick">NAS-Ordner wählen</button><button class="btn s hide" id="nasGrant">Zugriff erneuern</button></div><p class="hint">Am PC: VPN einschalten, die NAS als Netzlaufwerk verbinden (z. B. Laufwerk Z:) und hier einen Ordner darauf wählen.</p></div>
+<div id="nasAnd" class="hide"><div class="kgrid"><div class="f"><label for="nas_host">NAS-Adresse (z. B. 192.168.178.20)</label><input id="nas_host" autocomplete="off" inputmode="url"></div><div class="f"><label for="nas_share">Freigabe (Ordner auf der NAS)</label><input id="nas_share" autocomplete="off"></div><div class="f"><label for="nas_dir">Unterordner (optional)</label><input id="nas_dir" placeholder="z. B. Rechnungen Andys" autocomplete="off"></div><div class="f"><label for="nas_user">Benutzername auf der NAS</label><input id="nas_user" autocomplete="off"></div><div class="f"><label for="nas_pass">Passwort</label><input id="nas_pass" type="password" autocomplete="new-password"></div></div><div class="row"><button class="btn s p" id="nasSave">Speichern &amp; testen</button></div></div>
+<p class="hint hide" id="nasNone">In diesem Browser geht die automatische NAS-Sicherung nicht. Nutze Chrome oder Edge am PC oder die Android-App.</p>
+<label class="chk"><input type="checkbox" id="nasAuto" checked> Automatisch auf die NAS sichern</label>
+<div class="row"><button class="btn s" id="nasNow">Jetzt alles sichern</button></div>
+<p class="hint" id="nasState"></p>
 <h3>Sicherung</h3>
 <div class="row"><button class="btn s" id="bkOut">Alle Daten sichern (.json)</button><label class="btn s" style="display:inline-flex;align-items:center;color:var(--ink);margin:0">Sicherung laden<input type="file" id="bkIn" accept=".json,application/json" class="vh"></label></div>
 </section>
@@ -2913,7 +2922,7 @@ $('#rCreate').addEventListener('click',async e=>{const btn=e.currentTarget;const
   if(T0==='R'&&D.fromA){const an=S.ang.find(x=>x.id===D.fromA);if(an){an.st='rechnung';an.rnr=rec.nr;persist('ang')}}
   if(!D.nr){if(A)S.nextA++;else if(T0==='G')S.nextG++;else S.next++;persist('kopf')}
   D=newDraft(T0);lsSet('draft',D);renderKunden();fillForm();renderArch();
-  toast(word+' '+rec.nr+' gespeichert');
+  toast(word+' '+rec.nr+' gespeichert');nasQueue(pdfPath(rec,word),bytes.slice?bytes.slice(0):bytes);nasDataSoon();
   await saveFile(word+' '+rec.nr+'.pdf',bytes);
  }catch(err){console.error(err);toast('PDF konnte nicht erstellt werden')}
  btn.disabled=false});
@@ -2943,14 +2952,14 @@ $('#archF').addEventListener('change',renderArch);
 $('#arch').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.ab||d.am||d.amail||d.ap||d.ae||d.av||d.aw||d.as||d.ad;const r=S.rech.find(x=>x.id===id);if(!r)return;const word=WORD[r.typ||'R'];
  try{
  if(d.ab){r.paid=!r.paid;r.paidAt=r.paid?today():'';persist('rech');renderArch();renderKunden();toast(r.paid?'Als bezahlt markiert':'Wieder offen')}
- if(d.am){const n=(r.mahn||0)+1;const bytes=await buildInvoice(r,n);r.mahn=n;r.mahnAt=today();persist('rech');renderArch();const w=n===1?'Zahlungserinnerung':(n-1)+'. Mahnung';await saveFile(w+' '+r.nr+'.pdf',bytes)}
+ if(d.am){const n=(r.mahn||0)+1;const bytes=await buildInvoice(r,n);r.mahn=n;r.mahnAt=today();persist('rech');renderArch();const w=n===1?'Zahlungserinnerung':(n-1)+'. Mahnung';nasQueue(`Mahnungen/${yr(today())}/${fileSafe(w+' '+r.nr)}.pdf`,bytes.slice(0));nasDataSoon();await saveFile(w+' '+r.nr+'.pdf',bytes)}
  if(d.amail)await sendMail(r,await buildInvoice(r),word);
  if(d.ap)await saveFile(word+' '+r.nr+'.pdf',await buildInvoice(r));
  if(d.ae){await addBytes(await buildInvoice(r),word+' '+r.nr+'.pdf');$('#pdfName').value=word+' '+r.nr+'.pdf';show('pdf')}
  if(d.av){D={...newDraft('R'),kid:S.kunden.some(k=>k.id===r.kid)?r.kid:'',k:{...r.k},ust:r.ust,pos:JSON.parse(JSON.stringify(r.pos)),notiz:r.notiz||'',rab:r.rab||''};fillForm();window.scrollTo({top:0,behavior:'smooth'});toast('Als Vorlage übernommen – neue Nummer und heutiges Datum')}
  if(d.aw){r.wied=false;delete r.wiedNext;persist('rech');renderArch();toast('Wird nicht mehr wiederholt')}
  if(d.as)sure(b,async()=>{const s={id:'r'+Date.now().toString(36),typ:'S',ref:r.nr,refDatum:r.datum,kid:r.kid,k:{...r.k},nr:nextNr('R'),datum:today(),ldatum:'',ust:r.ust,ku:!!r.ku,pos:JSON.parse(JSON.stringify(r.pos)),notiz:'',rab:r.rab||'',kopf:r.kopf||kopfSnap(),paid:!!r.paid,paidAt:r.paid?today():'',mahn:0,created:Date.now()};
-   S.next++;r.storno=s.nr;r.wied=false;S.rech.unshift(s);persist('rech');persist('kopf');renderArch();renderKunden();fillForm();toast('Stornorechnung '+s.nr+' erstellt');await saveFile('Stornorechnung '+s.nr+'.pdf',await buildInvoice(s))});
+   S.next++;r.storno=s.nr;r.wied=false;S.rech.unshift(s);persist('rech');persist('kopf');renderArch();renderKunden();fillForm();toast('Stornorechnung '+s.nr+' erstellt');const sb=await buildInvoice(s);nasQueue(pdfPath(s,'Stornorechnung'),sb.slice(0));nasDataSoon();await saveFile('Stornorechnung '+s.nr+'.pdf',sb)});
  if(d.ad)sure(b,()=>{S.rech=S.rech.filter(x=>x.id!==id);persist('rech');renderArch();renderKunden()});
  }catch(err){console.error(err);toast('Das hat nicht geklappt')}});
 $('#angList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=d.gr||d.gm||d.gp||d.gx||d.gd;const a=S.ang.find(x=>x.id===id);if(!a)return;
@@ -3135,7 +3144,7 @@ function addMonths(s,n){const[y,m,d]=s.split('-').map(Number);const last=new Dat
 function runRecurring(){const made=[],td=today();
  for(let g=0;g<60;g++){const r=S.rech.find(x=>x.wied&&x.wiedNext&&x.wiedNext<=td);if(!r)break;
   const n={...JSON.parse(JSON.stringify(r)),id:'r'+Date.now().toString(36)+g,nr:nextNr('R'),datum:r.wiedNext,ldatum:'',paid:false,paidAt:'',mahn:0,mahnAt:'',storno:'',auto:true,wied:true,wiedNext:addMonths(r.wiedNext,1),kopf:kopfSnap(),created:Date.now()};
-  S.next++;r.wied=false;delete r.wiedNext;S.rech.unshift(n);made.push(n.nr)}
+  S.next++;r.wied=false;delete r.wiedNext;S.rech.unshift(n);made.push(n.nr);buildInvoice(n).then(b=>nasQueue(pdfPath(n,'Rechnung'),b)).catch(()=>{})}
  if(made.length){persist('rech');persist('kopf');renderArch();fillForm();const el=$('#autoNote');el.textContent=`${made.length} wiederkehrende Rechnung${made.length>1?'en':''} automatisch erstellt: ${made.join(', ')}. Bitte unten per E-Mail oder als PDF verschicken.`;el.classList.remove('hide')}}
 
 /* ---------- Artikel ---------- */
@@ -3157,7 +3166,7 @@ $('#artPick').addEventListener('change',e=>{const a=S.artikel.find(x=>x.id===e.t
 
 /* ---------- Belege (nur auf diesem Gerät) ---------- */
 const IDB={db:null,
- open(){if(this.db)return Promise.resolve(this.db);return new Promise((ok,no)=>{try{const r=indexedDB.open('rechnungpdf',1);r.onupgradeneeded=()=>r.result.createObjectStore('belege');r.onsuccess=()=>{this.db=r.result;ok(r.result)};r.onerror=()=>no(r.error)}catch(e){no(e)}})},
+ open(){if(this.db)return Promise.resolve(this.db);return new Promise((ok,no)=>{try{const r=indexedDB.open('rechnungpdf',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('belege'))d.createObjectStore('belege');if(!d.objectStoreNames.contains('nas'))d.createObjectStore('nas')};r.onsuccess=()=>{this.db=r.result;ok(r.result)};r.onerror=()=>no(r.error)}catch(e){no(e)}})},
  async put(k,v){try{const d=await this.open();await new Promise((ok,no)=>{const t=d.transaction('belege','readwrite');t.objectStore('belege').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)});return true}catch{try{localStorage.setItem(LS+'bel.'+k,v);return true}catch{return false}}},
  async get(k){try{const d=await this.open();const v=await new Promise((ok,no)=>{const r=d.transaction('belege').objectStore('belege').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});if(v)return v}catch{}try{return localStorage.getItem(LS+'bel.'+k)}catch{return null}},
  async del(k){try{const d=await this.open();d.transaction('belege','readwrite').objectStore('belege').delete(k)}catch{}try{localStorage.removeItem(LS+'bel.'+k)}catch{}}};
@@ -3177,7 +3186,8 @@ $('#xfNew').addEventListener('click',()=>xForm(null));
 $('#xfSave').addEventListener('click',async()=>{const o={d:$('#xf_d').value||today(),k:$('#xf_k').value.trim(),t:$('#xf_t').value.trim(),b:r2(num($('#xf_b').value)),u:num($('#xf_u').value)};
  if(!o.t||!o.b){toast('Bitte Beschreibung und Betrag eintragen');return}
  let x=editX&&S.ausg.find(a=>a.id===editX);if(x)Object.assign(x,o);else{x={id:'e'+Date.now().toString(36),...o,bel:false};S.ausg.push(x)}
- if(xPend){if(await IDB.put(x.id,xPend.data)){x.bel=true;x.belT=xPend.type}else toast('Beleg zu groß für den Speicher',5000)}
+ if(xPend){if(await IDB.put(x.id,xPend.data)){x.bel=true;x.belT=xPend.type;nasQueueB64(`Belege/${yr(x.d)}/${belName(x)}`,xPend.data.split(',')[1])}else toast('Beleg zu groß für den Speicher',5000)}
+ nasDataSoon();
  persist('ausg');xForm(null);renderAusg();toast('Ausgabe gespeichert')});
 function renderAusg(){const ys=$('#xYear');fillYears(ys);const y=ys.value;const l=S.ausg.filter(x=>String(x.d).startsWith(y)).sort((a,b)=>b.d.localeCompare(a.d));
  const sb=l.reduce((s,x)=>s+num(x.b),0),sv=l.reduce((s,x)=>s+xVst(x),0);
@@ -3418,6 +3428,59 @@ $('#sgOk').addEventListener('click',()=>{if(!bb){toast('Bitte erst unterschreibe
  const c=document.createElement('canvas');const s=Math.min(1,700/w);c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(sg,x,y,w,h,0,0,c.width,c.height);
  S.sig=c.toDataURL('image/png');S.sigAR=c.height/c.width;persist('media');renderKopf();$('#dSign').close();if(PL){plUI()}toast('Unterschrift gespeichert')});
 
+/* ---------- NAS-Sicherung ---------- */
+const NAS={dir:null,andCfg:null,busy:false,last:'',err:'',cfg:{auto:true,...(lsGet('nas')||{})}};
+const isAnd=()=>!!(window.AndroidBridge&&window.AndroidBridge.nasPut);
+const hasFS=()=>typeof window.showDirectoryPicker==='function';
+const nasOn=()=>isAnd()?!!NAS.andCfg:!!NAS.dir;
+function idbStore(store,mode,fn){return IDB.open().then(db=>new Promise((ok,no)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}))}
+const qPut=(path,b64)=>idbStore('nas','readwrite',s=>s.put({path,b64,t:Date.now()},path)).catch(()=>{});
+const qAll=()=>idbStore('nas','readonly',s=>s.getAll()).then(v=>v||[]).catch(()=>[]);
+const qDel=p=>idbStore('nas','readwrite',s=>s.delete(p)).catch(()=>{});
+const andCb={};let andN=0;window.__nasDone=(id,ok,msg)=>{const f=andCb[id];delete andCb[id];if(f)f(!!ok,msg||'')};
+function andCall(fn,...a){return new Promise(res=>{const id='c'+(++andN);andCb[id]=(ok,msg)=>res({ok,msg});try{window.AndroidBridge[fn](id,...a)}catch(e){delete andCb[id];res({ok:false,msg:String(e)})}})}
+const yr=d=>String(d||today()).slice(0,4);
+const FOLD={R:'Rechnungen',S:'Rechnungen',G:'Gutschriften',A:'Angebote'};
+const pdfPath=(r,word)=>`${FOLD[r.typ||'R']||'Rechnungen'}/${yr(r.datum)}/${fileSafe(word+' '+r.nr)}.pdf`;
+async function nasWrite(path,b64){if(isAnd()){const r=await andCall('nasPut',path,b64);if(!r.ok)throw new Error(r.msg||'Fehler');return}
+ if(!NAS.dir)throw new Error('kein Ordner');if(await NAS.dir.queryPermission({mode:'readwrite'})!=='granted')throw new Error('Zugriff');
+ let d=NAS.dir;const parts=path.split('/');for(const p of parts.slice(0,-1))d=await d.getDirectoryHandle(p,{create:true});
+ const fh=await d.getFileHandle(parts.at(-1),{create:true});const w=await fh.createWritable();const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await w.write(u);await w.close()}
+async function nasQueueB64(path,b64){if(!NAS.cfg.auto||!nasOn())return;await qPut(path,b64);nasFlush()}
+const nasQueue=(path,data)=>nasQueueB64(path,typeof data==='string'?btoa(unescape(encodeURIComponent(data))):toB64(data instanceof Uint8Array?data:new Uint8Array(data)));
+let nasDT=null;function nasDataSoon(){clearTimeout(nasDT);nasDT=setTimeout(()=>{const all={};for(const k in DOCS)all[k]=DOCS[k]();nasQueue(`Datensicherung/Sicherung ${today()}.json`,JSON.stringify(all))},3000)}
+async function nasFlush(){if(NAS.busy||!nasOn()){nasUI();return}NAS.busy=true;let err='';
+ try{const q=(await qAll()).sort((a,b)=>a.t-b.t);for(const it of q){try{await nasWrite(it.path,it.b64);await qDel(it.path);NAS.last=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}catch(e){err=e.message||String(e);break}}}
+ finally{NAS.busy=false}NAS.err=err;nasUI()}
+async function nasUI(){const n=(await qAll()).length;const needGrant=!isAnd()&&NAS.dir&&NAS.err==='Zugriff';
+ let t='';if(nasOn()&&NAS.cfg.auto){if(n)t=`NAS: ${n} Datei${n>1?'en':''} warten`+(needGrant?' – Zugriff erneuern':NAS.err?' – nicht erreichbar (VPN an?)':'');else if(NAS.last)t='NAS: gesichert '+NAS.last;else t='NAS-Sicherung aktiv'}
+ const mini=$('#nasMini');mini.textContent=t;mini.classList.toggle('hide',!t);mini.classList.toggle('tap',!!needGrant);
+ $('#nasState').textContent=!nasOn()?'Noch nicht eingerichtet.':(n?`${n} Datei${n>1?'en':''} warten auf die NAS.`+(NAS.err?` Letzter Fehler: ${NAS.err==='Zugriff'?'Ordnerzugriff muss bestätigt werden':NAS.err}`:''):'Alles gesichert'+(NAS.last?` (zuletzt ${NAS.last} Uhr).`:'.'));
+ $('#nasGrant').classList.toggle('hide',!needGrant);
+ if(!isAnd()&&NAS.dir)$('#nasDirName').textContent='Ordner: '+NAS.dir.name}
+async function nasGrant(){if(!NAS.dir)return;try{if(await NAS.dir.requestPermission({mode:'readwrite'})==='granted'){NAS.err='';nasFlush()}}catch{}}
+$('#nasGrant').addEventListener('click',nasGrant);$('#nasMini').addEventListener('click',()=>{if($('#nasMini').classList.contains('tap'))nasGrant()});
+$('#nasPick').addEventListener('click',async()=>{try{const h=await window.showDirectoryPicker({id:'nas',mode:'readwrite'});NAS.dir=h;NAS.err='';try{const db=await IDB.open();await new Promise(ok=>{const t=db.transaction('belege','readwrite');t.objectStore('belege').put(h,'nasdir');t.oncomplete=ok;t.onerror=ok})}catch{}
+ toast('NAS-Ordner gespeichert');nasDataSoon();nasFlush()}catch(e){if(e&&e.name!=='AbortError')toast('Ordner konnte nicht gewählt werden')}});
+$('#nasAuto').addEventListener('change',e=>{NAS.cfg.auto=e.target.checked;lsSet('nas',NAS.cfg);nasUI()});
+$('#nasSave').addEventListener('click',async e=>{const btn=e.currentTarget;const o={host:$('#nas_host').value.trim(),share:$('#nas_share').value.trim(),dir:$('#nas_dir').value.trim(),user:$('#nas_user').value.trim()};const pw=$('#nas_pass').value;if(pw)o.pass=pw;
+ if(!o.host||!o.share){toast('Bitte NAS-Adresse und Freigabe eintragen');return}
+ try{window.AndroidBridge.nasSet(JSON.stringify(o))}catch{toast('Speichern fehlgeschlagen');return}$('#nas_pass').value='';NAS.andCfg=o;btn.disabled=true;btn.textContent='Teste Verbindung …';
+ const r=await andCall('nasTest');btn.disabled=false;btn.textContent='Speichern & testen';toast(r.ok?'Verbindung zur NAS klappt ✓':'Keine Verbindung: '+r.msg+' – ist das VPN an?',7000);if(r.ok){NAS.err='';nasDataSoon();nasFlush()}nasUI()});
+$('#nasNow').addEventListener('click',async e=>{if(!nasOn()){toast('Erst die NAS einrichten');return}const btn=e.currentTarget;btn.disabled=true;btn.textContent='Wird vorbereitet …';
+ try{for(const r of S.rech){const w=WORD[r.typ||'R'];await qPut(pdfPath(r,w),toB64(new Uint8Array(await buildInvoice(r))))}
+  for(const a of S.ang)await qPut(pdfPath(a,'Angebot'),toB64(new Uint8Array(await buildInvoice(a))));
+  for(const x of S.ausg)if(x.bel){const v=await IDB.get(x.id);if(v)await qPut(`Belege/${yr(x.d)}/${belName(x)}`,v.split(',')[1])}
+  const all={};for(const k in DOCS)all[k]=DOCS[k]();await qPut(`Datensicherung/Sicherung ${today()}.json`,btoa(unescape(encodeURIComponent(JSON.stringify(all)))));
+  toast('Wird auf die NAS übertragen …');await nasFlush()}catch(err){console.error(err);toast('Das hat nicht geklappt')}
+ btn.disabled=false;btn.textContent='Jetzt alles sichern'});
+async function nasInit(){$('#nasAuto').checked=NAS.cfg.auto!==false;
+ if(isAnd()){$('#nasAnd').classList.remove('hide');try{const c=JSON.parse(window.AndroidBridge.nasGet()||'{}');NAS.andCfg=c.host&&c.share?c:null;['host','share','dir','user'].forEach(k=>$('#nas_'+k).value=c[k]||'');if(c.hasPass)$('#nas_pass').placeholder='(gespeichert)'}catch{}}
+ else if(hasFS()){$('#nasPc').classList.remove('hide');try{const h=await IDB.get('nasdir');if(h&&typeof h==='object'&&h.kind==='directory')NAS.dir=h}catch{}}
+ else $('#nasNone').classList.remove('hide');
+ if(nasOn()){nasDataSoon();nasFlush()}else nasUI();
+ setInterval(nasFlush,120000);window.addEventListener('online',nasFlush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)nasFlush()})}
+
 /* ---------- Start ---------- */
 function renderAll(){renderKopf();renderKunden();renderArtikel();fillForm();renderArch();kForm(null);artForm(null);xForm(null);renderAusg();renderUeb()}
 async function init(){
@@ -3432,7 +3495,7 @@ async function init(){
   for(const[k,s] of snaps){if(s.exists){apply(k,s.data());lsSet(k,DOCS[k]())}else if(lsGet(k))persist(k)}
   setSync(true);renderAll();lockCheck();runRecurring()}
  catch{setSync(false,'Online-Speicher gerade nicht erreichbar – auf diesem Gerät gesichert')}}
-init();
+init().finally(()=>nasInit());
 }
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
