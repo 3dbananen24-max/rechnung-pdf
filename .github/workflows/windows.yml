@@ -1,0 +1,38 @@
+name: Windows-Programm bauen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: win
+  cancel-in-progress: true
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Programm-Dateien kopieren
+        shell: bash
+        run: |
+          mkdir -p desktop/app desktop/build
+          cp index.html desktop/app/index.html
+          cp icon-512.png desktop/app/icon.png
+          cp icon-512.png desktop/build/icon.png
+      - name: EXE bauen
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never -c.extraMetadata.version=1.0.${{ github.run_number }}
+      - name: Bereitstellen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows --yes --cleanup-tag || true
+          gh release create windows desktop/dist/Rechnung-PDF-Setup.exe desktop/dist/Rechnung-PDF-portable.exe --target "${{ github.sha }}" --title "Rechnung & PDF für Windows" --notes "Neueste Version (Build ${{ github.run_number }}). Rechnung-PDF-Setup.exe installiert das Programm mit Startmenü- und Desktop-Verknüpfung. Rechnung-PDF-portable.exe läuft ohne Installation."

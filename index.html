@@ -166,7 +166,16 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <h3>Sicherung auf NAS</h3>
 <p class="hint">Jede erstellte Rechnung, jedes Angebot, jede Mahnung, jeder Beleg und täglich eine Datensicherung werden zusätzlich auf der NAS abgelegt – geordnet nach Art und Jahr. Ist die NAS gerade nicht erreichbar (z. B. VPN aus), merkt sich das Programm die Dateien und schickt sie später.</p>
 <div id="nasPc" class="hide"><div class="logo"><span id="nasDirName" class="hint">Kein Ordner gewählt</span><button class="btn s p" id="nasPick">NAS-Ordner wählen</button><button class="btn s hide" id="nasGrant">Zugriff erneuern</button></div><p class="hint">Am PC: VPN einschalten, die NAS als Netzlaufwerk verbinden (z. B. Laufwerk Z:) und hier einen Ordner darauf wählen.</p></div>
-<div id="nasAnd" class="hide"><div class="kgrid"><div class="f"><label for="nas_host">NAS-Adresse (z. B. 192.168.178.20)</label><input id="nas_host" autocomplete="off" inputmode="url"></div><div class="f"><label for="nas_share">Freigabe (Ordner auf der NAS)</label><input id="nas_share" autocomplete="off"></div><div class="f"><label for="nas_dir">Unterordner (optional)</label><input id="nas_dir" placeholder="z. B. Rechnungen Andys" autocomplete="off"></div><div class="f"><label for="nas_user">Benutzername auf der NAS</label><input id="nas_user" autocomplete="off"></div><div class="f"><label for="nas_pass">Passwort</label><input id="nas_pass" type="password" autocomplete="new-password"></div></div><div class="row"><button class="btn s p" id="nasSave">Speichern &amp; testen</button></div></div>
+<div id="nasAnd" class="hide">
+<div class="row" style="max-width:620px"><div><label for="nas_mode">Verbindung</label><select id="nas_mode"><option value="ftps">FritzBox über Internet (FTPS) – ohne VPN</option><option value="smb">Netzwerkordner (zu Hause oder mit VPN)</option></select></div></div>
+<div class="kgrid"><div class="f"><label for="nas_host" id="l_nas_host">Adresse</label><input id="nas_host" autocomplete="off" inputmode="url"></div>
+<div class="f" id="w_nas_port"><label for="nas_port">Port</label><input id="nas_port" inputmode="numeric" placeholder="21"></div>
+<div class="f" id="w_nas_share"><label for="nas_share">Freigabe (Ordner auf der NAS)</label><input id="nas_share" autocomplete="off"></div>
+<div class="f"><label for="nas_dir" id="l_nas_dir">Unterordner (optional)</label><input id="nas_dir" autocomplete="off"></div>
+<div class="f"><label for="nas_user">Benutzername</label><input id="nas_user" autocomplete="off"></div>
+<div class="f"><label for="nas_pass">Passwort</label><input id="nas_pass" type="password" autocomplete="new-password"></div></div>
+<label class="chk" id="w_nas_insecure"><input type="checkbox" id="nas_insecure"> Zertifikat der FritzBox nicht prüfen (nur wenn die Verbindung sonst scheitert)</label>
+<div class="row"><button class="btn s p" id="nasSave">Speichern &amp; testen</button></div></div>
 <p class="hint hide" id="nasNone">In diesem Browser geht die automatische NAS-Sicherung nicht. Nutze Chrome oder Edge am PC oder die Android-App.</p>
 <label class="chk"><input type="checkbox" id="nasAuto" checked> Automatisch auf die NAS sichern</label>
 <div class="row"><button class="btn s" id="nasNow">Jetzt alles sichern</button></div>
@@ -3252,6 +3261,7 @@ $('#lockNow').addEventListener('click',()=>{if(!S.kopf.pin){show('kopf');toast('
 /* ---------- Dateien speichern ---------- */
 const safeName=n=>n.replace(/[^\p{L}\p{N} ._-]/gu,'-');
 async function saveFile(name,data,type='application/pdf'){name=safeName(name);const blob=new Blob([data],{type});
+ if(window.DesktopBridge){try{const r=await window.DesktopBridge.save(name,toB64(new Uint8Array(await blob.arrayBuffer())));if(r.ok){toast('Gespeichert: '+r.msg,5000);return true}toast('Speichern fehlgeschlagen: '+r.msg);return false}catch(e){toast('Speichern fehlgeschlagen');return false}}
  if(window.AndroidBridge){try{const r=window.AndroidBridge.save(name,toB64(new Uint8Array(await blob.arrayBuffer())),type);if(r==='ok'){toast('Gespeichert in Downloads/Rechnung-PDF');return true}toast('Speichern fehlgeschlagen: '+r);return false}catch(e){toast('Speichern fehlgeschlagen');return false}}
  if(dl){try{await dl.save({filename:name,data:blob});toast('Gespeichert: '+name);return true}catch(e){const c=e&&e.code;
   if(c==='declined')return false;if(c==='host_unavailable'){toast('Diese App kann keine Dateien speichern. Öffne die Seite im Browser oder am PC.',6000);return false}
@@ -3430,7 +3440,10 @@ $('#sgOk').addEventListener('click',()=>{if(!bb){toast('Bitte erst unterschreibe
 
 /* ---------- NAS-Sicherung ---------- */
 const NAS={dir:null,andCfg:null,busy:false,last:'',err:'',cfg:{auto:true,...(lsGet('nas')||{})}};
-const isAnd=()=>!!(window.AndroidBridge&&window.AndroidBridge.nasPut);
+const isDesk=()=>!!(window.DesktopBridge&&window.DesktopBridge.nasPut);
+const isAnd=()=>isDesk()||!!(window.AndroidBridge&&window.AndroidBridge.nasPut);
+const napi={get:async()=>isDesk()?await DesktopBridge.nasGet():JSON.parse(AndroidBridge.nasGet()||'{}'),set:async o=>isDesk()?await DesktopBridge.nasSet(o):AndroidBridge.nasSet(JSON.stringify(o)),test:async()=>isDesk()?await DesktopBridge.nasTest():await andCall('nasTest'),put:async(p,b)=>isDesk()?await DesktopBridge.nasPut(p,b):await andCall('nasPut',p,b)};
+const cfgOk=c=>!!(c&&c.host&&(c.mode==='ftps'||c.share));
 const hasFS=()=>typeof window.showDirectoryPicker==='function';
 const nasOn=()=>isAnd()?!!NAS.andCfg:!!NAS.dir;
 function idbStore(store,mode,fn){return IDB.open().then(db=>new Promise((ok,no)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)}))}
@@ -3442,7 +3455,7 @@ function andCall(fn,...a){return new Promise(res=>{const id='c'+(++andN);andCb[i
 const yr=d=>String(d||today()).slice(0,4);
 const FOLD={R:'Rechnungen',S:'Rechnungen',G:'Gutschriften',A:'Angebote'};
 const pdfPath=(r,word)=>`${FOLD[r.typ||'R']||'Rechnungen'}/${yr(r.datum)}/${fileSafe(word+' '+r.nr)}.pdf`;
-async function nasWrite(path,b64){if(isAnd()){const r=await andCall('nasPut',path,b64);if(!r.ok)throw new Error(r.msg||'Fehler');return}
+async function nasWrite(path,b64){if(isAnd()){const r=await napi.put(path,b64);if(!r.ok)throw new Error(r.msg||'Fehler');return}
  if(!NAS.dir)throw new Error('kein Ordner');if(await NAS.dir.queryPermission({mode:'readwrite'})!=='granted')throw new Error('Zugriff');
  let d=NAS.dir;const parts=path.split('/');for(const p of parts.slice(0,-1))d=await d.getDirectoryHandle(p,{create:true});
  const fh=await d.getFileHandle(parts.at(-1),{create:true});const w=await fh.createWritable();const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await w.write(u);await w.close()}
@@ -3453,7 +3466,7 @@ async function nasFlush(){if(NAS.busy||!nasOn()){nasUI();return}NAS.busy=true;le
  try{const q=(await qAll()).sort((a,b)=>a.t-b.t);for(const it of q){try{await nasWrite(it.path,it.b64);await qDel(it.path);NAS.last=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}catch(e){err=e.message||String(e);break}}}
  finally{NAS.busy=false}NAS.err=err;nasUI()}
 async function nasUI(){const n=(await qAll()).length;const needGrant=!isAnd()&&NAS.dir&&NAS.err==='Zugriff';
- let t='';if(nasOn()&&NAS.cfg.auto){if(n)t=`NAS: ${n} Datei${n>1?'en':''} warten`+(needGrant?' – Zugriff erneuern':NAS.err?' – nicht erreichbar (VPN an?)':'');else if(NAS.last)t='NAS: gesichert '+NAS.last;else t='NAS-Sicherung aktiv'}
+ let t='';if(nasOn()&&NAS.cfg.auto){if(n)t=`NAS: ${n} Datei${n>1?'en':''} warten`+(needGrant?' – Zugriff erneuern':NAS.err?' – NAS nicht erreichbar':'');else if(NAS.last)t='NAS: gesichert '+NAS.last;else t='NAS-Sicherung aktiv'}
  const mini=$('#nasMini');mini.textContent=t;mini.classList.toggle('hide',!t);mini.classList.toggle('tap',!!needGrant);
  $('#nasState').textContent=!nasOn()?'Noch nicht eingerichtet.':(n?`${n} Datei${n>1?'en':''} warten auf die NAS.`+(NAS.err?` Letzter Fehler: ${NAS.err==='Zugriff'?'Ordnerzugriff muss bestätigt werden':NAS.err}`:''):'Alles gesichert'+(NAS.last?` (zuletzt ${NAS.last} Uhr).`:'.'));
  $('#nasGrant').classList.toggle('hide',!needGrant);
@@ -3463,10 +3476,14 @@ $('#nasGrant').addEventListener('click',nasGrant);$('#nasMini').addEventListener
 $('#nasPick').addEventListener('click',async()=>{try{const h=await window.showDirectoryPicker({id:'nas',mode:'readwrite'});NAS.dir=h;NAS.err='';try{const db=await IDB.open();await new Promise(ok=>{const t=db.transaction('belege','readwrite');t.objectStore('belege').put(h,'nasdir');t.oncomplete=ok;t.onerror=ok})}catch{}
  toast('NAS-Ordner gespeichert');nasDataSoon();nasFlush()}catch(e){if(e&&e.name!=='AbortError')toast('Ordner konnte nicht gewählt werden')}});
 $('#nasAuto').addEventListener('change',e=>{NAS.cfg.auto=e.target.checked;lsSet('nas',NAS.cfg);nasUI()});
-$('#nasSave').addEventListener('click',async e=>{const btn=e.currentTarget;const o={host:$('#nas_host').value.trim(),share:$('#nas_share').value.trim(),dir:$('#nas_dir').value.trim(),user:$('#nas_user').value.trim()};const pw=$('#nas_pass').value;if(pw)o.pass=pw;
- if(!o.host||!o.share){toast('Bitte NAS-Adresse und Freigabe eintragen');return}
- try{window.AndroidBridge.nasSet(JSON.stringify(o))}catch{toast('Speichern fehlgeschlagen');return}$('#nas_pass').value='';NAS.andCfg=o;btn.disabled=true;btn.textContent='Teste Verbindung …';
- const r=await andCall('nasTest');btn.disabled=false;btn.textContent='Speichern & testen';toast(r.ok?'Verbindung zur NAS klappt ✓':'Keine Verbindung: '+r.msg+' – ist das VPN an?',7000);if(r.ok){NAS.err='';nasDataSoon();nasFlush()}nasUI()});
+function nasModeUI(){const f=$('#nas_mode').value==='ftps';$('#w_nas_port').classList.toggle('hide',!f);$('#w_nas_insecure').classList.toggle('hide',!f);$('#w_nas_share').classList.toggle('hide',f);
+ $('#l_nas_host').textContent=f?'MyFRITZ!-Adresse (z. B. abc123.myfritz.net)':'NAS-Adresse (z. B. 192.168.178.20)';$('#l_nas_dir').textContent=f?'Ordner auf dem Speicher (z. B. USB-Festplatte/Rechnungen)':'Unterordner (optional)';
+ $('#nas_user').placeholder=f?'FritzBox-Benutzer':''}
+$('#nas_mode').addEventListener('change',nasModeUI);
+$('#nasSave').addEventListener('click',async e=>{const btn=e.currentTarget;const o={mode:$('#nas_mode').value,host:$('#nas_host').value.trim().replace(/^(ftps?|https?):\/\//i,'').replace(/\/.*$/,''),port:$('#nas_port').value.trim(),share:$('#nas_share').value.trim(),dir:$('#nas_dir').value.trim().replace(/^\/+|\/+$/g,''),user:$('#nas_user').value.trim(),insecure:$('#nas_insecure').checked};const pw=$('#nas_pass').value;if(pw)o.pass=pw;
+ if(!cfgOk(o)){toast(o.mode==='ftps'?'Bitte die MyFRITZ!-Adresse eintragen':'Bitte NAS-Adresse und Freigabe eintragen');return}
+ try{await napi.set(o)}catch{toast('Speichern fehlgeschlagen');return}$('#nas_pass').value='';$('#nas_pass').placeholder='(gespeichert)';NAS.andCfg=o;btn.disabled=true;btn.textContent='Teste Verbindung …';
+ const r=await napi.test();btn.disabled=false;btn.textContent='Speichern & testen';toast(r.ok?'Verbindung klappt ✓':'Keine Verbindung: '+r.msg+(o.mode==='smb'?' – ist das VPN an?':''),8000);if(r.ok){NAS.err='';nasDataSoon();nasFlush()}nasUI()});
 $('#nasNow').addEventListener('click',async e=>{if(!nasOn()){toast('Erst die NAS einrichten');return}const btn=e.currentTarget;btn.disabled=true;btn.textContent='Wird vorbereitet …';
  try{for(const r of S.rech){const w=WORD[r.typ||'R'];await qPut(pdfPath(r,w),toB64(new Uint8Array(await buildInvoice(r))))}
   for(const a of S.ang)await qPut(pdfPath(a,'Angebot'),toB64(new Uint8Array(await buildInvoice(a))));
@@ -3475,7 +3492,7 @@ $('#nasNow').addEventListener('click',async e=>{if(!nasOn()){toast('Erst die NAS
   toast('Wird auf die NAS übertragen …');await nasFlush()}catch(err){console.error(err);toast('Das hat nicht geklappt')}
  btn.disabled=false;btn.textContent='Jetzt alles sichern'});
 async function nasInit(){$('#nasAuto').checked=NAS.cfg.auto!==false;
- if(isAnd()){$('#nasAnd').classList.remove('hide');try{const c=JSON.parse(window.AndroidBridge.nasGet()||'{}');NAS.andCfg=c.host&&c.share?c:null;['host','share','dir','user'].forEach(k=>$('#nas_'+k).value=c[k]||'');if(c.hasPass)$('#nas_pass').placeholder='(gespeichert)'}catch{}}
+ if(isAnd()){$('#nasAnd').classList.remove('hide');try{const c=await napi.get();NAS.andCfg=cfgOk(c)?c:null;$('#nas_mode').value=c.mode||'ftps';['host','port','share','dir','user'].forEach(k=>$('#nas_'+k).value=c[k]||'');$('#nas_insecure').checked=!!c.insecure;if(c.hasPass)$('#nas_pass').placeholder='(gespeichert)'}catch{}nasModeUI()}
  else if(hasFS()){$('#nasPc').classList.remove('hide');try{const h=await IDB.get('nasdir');if(h&&typeof h==='object'&&h.kind==='directory')NAS.dir=h}catch{}}
  else $('#nasNone').classList.remove('hide');
  if(nasOn()){nasDataSoon();nasFlush()}else nasUI();

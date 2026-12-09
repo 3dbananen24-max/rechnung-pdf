@@ -1,0 +1,35 @@
+{
+  "name": "rechnung-pdf",
+  "productName": "Rechnung-PDF",
+  "version": "1.0.0",
+  "description": "Rechnungen, Angebote, Kunden und PDFs",
+  "author": "3dbananen24-max",
+  "license": "MIT",
+  "main": "main.js",
+  "dependencies": {
+    "basic-ftp": "^5.0.5"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "de.rechnungpdf.desktop",
+    "productName": "Rechnung-PDF",
+    "files": ["main.js", "preload.js", "app/**"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Rechnung und PDF",
+      "artifactName": "Rechnung-PDF-Setup.${ext}"
+    },
+    "portable": { "artifactName": "Rechnung-PDF-portable.${ext}" }
+  }
+}

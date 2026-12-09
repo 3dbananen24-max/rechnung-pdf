@@ -37,4 +37,5 @@ android {
 }
 dependencies {
     implementation 'com.hierynomus:smbj:0.13.0'
+    implementation 'commons-net:commons-net:3.11.1'
 }

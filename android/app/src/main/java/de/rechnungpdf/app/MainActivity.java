@@ -34,6 +34,12 @@ import com.hierynomus.smbj.auth.AuthenticationContext;
 import com.hierynomus.smbj.connection.Connection;
 import com.hierynomus.smbj.session.Session;
 import com.hierynomus.smbj.share.DiskShare;
+import org.apache.commons.net.ftp.FTP;
+import org.apache.commons.net.ftp.FTPReply;
+import org.apache.commons.net.ftp.FTPSClient;
+import org.apache.commons.net.util.TrustManagerUtils;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
@@ -140,6 +146,49 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     interface ShareJob { void run(DiskShare share, String base) throws Exception; }
+    interface FtpJob { void run(FTPSClient f, String base) throws Exception; }
+
+    private boolean isFtps() { return "ftps".equals(nasPrefs().getString("mode", "smb")); }
+
+    private void ftpMkdirs(FTPSClient f, String dir) throws Exception {
+        String cur = "";
+        for (String part : dir.split("/")) {
+            if (part.isEmpty()) continue;
+            cur = cur + "/" + part;
+            if (!f.changeWorkingDirectory(cur)) f.makeDirectory(cur);
+        }
+    }
+
+    private void ftps(FtpJob job) throws Exception {
+        SharedPreferences p = nasPrefs();
+        String host = p.getString("host", ""), user = p.getString("user", ""), pass = p.getString("pass", ""), dir = p.getString("dir", "");
+        int port = 21;
+        try { port = Integer.parseInt(p.getString("port", "21").trim()); } catch (Exception ignored) { }
+        boolean insecure = p.getBoolean("insecure", false);
+        if (host.isEmpty()) throw new Exception("FritzBox-Adresse fehlt");
+        FTPSClient f = new FTPSClient("TLS", false);
+        if (insecure) f.setTrustManager(TrustManagerUtils.getAcceptAllTrustManager());
+        else f.setEndpointCheckingEnabled(true);
+        f.setConnectTimeout(20000);
+        f.setDefaultTimeout(30000);
+        try {
+            f.connect(host, port);
+            if (!FTPReply.isPositiveCompletion(f.getReplyCode())) throw new Exception("Server antwortet nicht richtig");
+            if (!f.login(user, pass)) throw new Exception("Anmeldung fehlgeschlagen (Benutzer/Passwort?)");
+            f.execPBSZ(0);
+            f.execPROT("P");
+            f.enterLocalPassiveMode();
+            f.setFileType(FTP.BINARY_FILE_TYPE);
+            String base = dir.replace('\\', '/').replaceAll("^/+|/+$", "");
+            if (!base.isEmpty()) ftpMkdirs(f, base);
+            job.run(f, base);
+        } catch (javax.net.ssl.SSLException e) {
+            throw new Exception("Verschlüsselung fehlgeschlagen – evtl. „Zertifikat nicht prüfen“ einschalten (" + errText(e) + ")");
+        } finally {
+            try { f.logout(); } catch (Exception ignored) { }
+            try { f.disconnect(); } catch (Exception ignored) { }
+        }
+    }
 
     private SharedPreferences nasPrefs() { return getSharedPreferences("nas", MODE_PRIVATE); }
 
@@ -238,6 +287,9 @@ public class MainActivity extends Activity {
             try {
                 SharedPreferences p = nasPrefs();
                 JSONObject o = new JSONObject();
+                o.put("mode", p.getString("mode", "smb"));
+                o.put("port", p.getString("port", ""));
+                o.put("insecure", p.getBoolean("insecure", false));
                 o.put("host", p.getString("host", ""));
                 o.put("share", p.getString("share", ""));
                 o.put("dir", p.getString("dir", ""));
@@ -252,6 +304,9 @@ public class MainActivity extends Activity {
             try {
                 JSONObject o = new JSONObject(json);
                 SharedPreferences.Editor ed = nasPrefs().edit();
+                ed.putString("mode", o.optString("mode", "smb"));
+                ed.putString("port", o.optString("port", "").trim());
+                ed.putBoolean("insecure", o.optBoolean("insecure", false));
                 ed.putString("host", o.optString("host", "").trim());
                 ed.putString("share", o.optString("share", "").trim());
                 ed.putString("dir", o.optString("dir", "").trim());
@@ -266,7 +321,8 @@ public class MainActivity extends Activity {
         public void nasTest(String id) {
             io.execute(() -> {
                 try {
-                    smb((sh, base) -> sh.list(base));
+                    if (isFtps()) ftps((f, base) -> { if (!base.isEmpty() && !f.changeWorkingDirectory("/" + base)) throw new Exception("Ordner nicht gefunden: " + base); });
+                    else smb((sh, base) -> sh.list(base));
                     nasCallback(id, true, "");
                 } catch (Exception e) { nasCallback(id, false, errText(e)); }
             });
@@ -277,6 +333,18 @@ public class MainActivity extends Activity {
             io.execute(() -> {
                 try {
                     final byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                    if (isFtps()) {
+                        ftps((f, base) -> {
+                            String full = (base.isEmpty() ? "" : "/" + base) + "/" + path;
+                            int cut = full.lastIndexOf('/');
+                            if (cut > 0) ftpMkdirs(f, full.substring(0, cut));
+                            try (InputStream in = new ByteArrayInputStream(data)) {
+                                if (!f.storeFile(full, in)) throw new Exception("Hochladen fehlgeschlagen: " + f.getReplyString().trim());
+                            }
+                        });
+                        nasCallback(id, true, "");
+                        return;
+                    }
                     smb((sh, base) -> {
                         String rel = path.replace('/', '\\');
                         String full = base.isEmpty() ? rel : base + "\\" + rel;
