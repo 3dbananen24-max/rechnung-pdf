@@ -16,20 +16,42 @@
   "build": {
     "appId": "de.rechnungpdf.desktop",
     "productName": "Rechnung-PDF",
-    "files": ["main.js", "preload.js", "app/**"],
-    "directories": { "buildResources": "build", "output": "dist" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
       "shortcutName": "Rechnung und PDF",
-      "artifactName": "Rechnung-PDF-Setup.${ext}"
-    },
-    "portable": { "artifactName": "Rechnung-PDF-portable.${ext}" }
+      "uninstallDisplayName": "Rechnung und PDF",
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "de_DE"
+      ],
+      "language": "1031",
+      "artifactName": "Rechnung-PDF-Setup.${ext}",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

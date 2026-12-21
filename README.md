@@ -23,7 +23,7 @@ Läuft komplett im Browser, auch ohne Internet. Die Daten bleiben auf dem jeweil
 
 **Android-App (APK):** https://github.com/3dbananen24-max/rechnung-pdf/releases/download/app/Rechnung-PDF.apk – wird bei jeder Änderung automatisch neu gebaut.
 
-**Windows-Programm (.exe):** https://github.com/3dbananen24-max/rechnung-pdf/releases/download/windows/Rechnung-PDF-Setup.exe (Installation) oder https://github.com/3dbananen24-max/rechnung-pdf/releases/download/windows/Rechnung-PDF-portable.exe (ohne Installation).
+**Windows-Programm (.exe):** https://github.com/3dbananen24-max/rechnung-pdf/releases/download/windows/Rechnung-PDF-Setup.exe (Installation).
 
 **Sicherung auf NAS:** automatisch per FTPS auf den FritzBox-Speicher (ohne VPN) oder in einen Netzwerkordner (zu Hause oder mit VPN).
 
